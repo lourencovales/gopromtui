@@ -2,22 +2,26 @@ package config
 
 import "time"
 
+// Config represents the complete application configuration
 type Config struct {
 	Prometheus PrometheusConfig `yaml:"prometheus"`
 	Dashboard  DashboardConfig  `yaml:"dashboard"`
 	Panels     []PanelConfig    `yaml:"panels"`
 }
 
+// PrometheusConfig holds Prometheus server connection settings
 type PrometheusConfig struct {
 	URL     string        `yaml:"url"`
 	Timeout time.Duration `yaml:"timeout"`
 }
 
+// DashboardConfig holds the dashboard display settings
 type DashboardConfig struct {
 	Title           string        `yaml:"title"`
 	RefreshInterval time.Duration `yaml:"refresh_interval"`
 }
 
+// PanelConfig defines a single dashboard panel
 type PanelConfig struct {
 	ID         string           `yaml:"id"`
 	Title      string           `yaml:"title"`
@@ -31,6 +35,7 @@ type PanelConfig struct {
 	Columns    []ColumnConfig   `yaml:"columns,omitempty"`
 }
 
+// PositionConfig defines panel position and dimensions
 type PositionConfig struct {
 	X      int `yaml:"x"`
 	Y      int `yaml:"y"`
@@ -38,12 +43,29 @@ type PositionConfig struct {
 	Height int `yaml:"height"`
 }
 
+// ThresholdConfig defines warnings and critical thresholds for gauges
 type ThresholdConfig struct {
 	Warning  float64 `yaml:"warning"`
 	Critical float64 `yaml:"critical"`
 }
 
+// ColumnConfig defines table column configuration
 type ColumnConfig struct {
 	Label string `yaml:"label,omitempty"`
 	Value bool   `yaml:"value,omitempty"`
+}
+
+// SetDefaults applies default values to the configuration
+func (c *Config) SetDefaults() {
+	if c.Prometheus.Timeout == 0 {
+		c.Prometheus.Timeout = 10 * time.Second
+	}
+
+	if c.Dashboard.RefreshInterval == 0 {
+		c.Dashboard.RefreshInterval = 5 * time.Seconds
+	}
+
+	if c.Dashboard.Title == "" {
+		c.Dashboard.Title = "Prometheus Dashboard"
+	}
 }
