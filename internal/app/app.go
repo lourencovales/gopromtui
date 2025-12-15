@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
@@ -21,10 +22,12 @@ type App struct {
 	quit      chan struct{}
 	status    string
 	lastError string
+	debug     bool
+	debugLogs []string
 }
 
 // New creates a new application instance
-func New(cfg *config.Config) (*App, error) {
+func New(cfg *config.Config, debug bool) (*App, error) {
 	client := prometheus.NewClient(cfg.Prometheus.URL, cfg.Prometheus.Timeout)
 
 	dash, err := dashboard.New(cfg)
@@ -32,19 +35,62 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, fmt.Errorf("creating dashboard: %w", err)
 	}
 
-	return &App{
+	app := &App{
 		config:    cfg,
 		client:    client,
 		dashboard: dash,
 		quit:      make(chan struct{}),
 		status:    "Initializing...",
-	}, nil
+		debug:     debug,
+		debugLogs: make([]string, 0),
+	}
+
+	// setup debug logging
+	if debug {
+		app.logDebug("Debug mode enabled")
+		app.logDebug("Prometheus URL: %s", cfg.Prometheus.URL)
+		app.logDebug("Refresh interval: %s", cfg.Dashboard.RefreshInterval)
+		app.logDebug("Panel count: %d", len(cfg.Panels))
+	}
+
+	return app, nil
+}
+
+// logDebug logs a message if debug mode is enabled
+func (a *App) logDebug(format string, args ...any) {
+	if a.debug {
+		msg := fmt.Sprintf("[DEBUG] %s %s", time.Now().Format("15:04:05.000"), fmt.Sprintf(format, args...))
+		a.debugLogs = append(a.debugLogs, msg)
+	}
+}
+
+// logError logs an error if debug mode is enabled
+func (a *App) logError(err error, context string) {
+	if a.debug {
+		msg := fmt.Sprintf("[ERROR] %s [%s]: %v", time.Now().Format("15:04:05.000"), context, err)
+		a.debugLogs = append(a.debugLogs, msg)
+	}
+}
+
+// dumpDebugLogs prints all collected debug logs to stderr
+func (a *App) dumpDebugLogs() {
+	if a.debug && len(a.debugLogs) > 0 {
+		fmt.Fprintln(os.Stderr, "\n=== LOGS ===")
+		for _, msg := range a.debugLogs {
+			fmt.Fprintln(os.Stderr, msg)
+		}
+		fmt.Fprintln(os.Stderr, "=== ===")
+	}
 }
 
 // Run starts the application
 func (a *App) Run() error {
+	a.logDebug("Starting application")
+	defer a.dumpDebugLogs()
+
 	// initialize gotui
 	if err := ui.Init(); err != nil {
+		a.logError(err, "gotui init")
 		return fmt.Errorf("initializing gotui: %w", err)
 	}
 	defer ui.Close()
@@ -52,8 +98,10 @@ func (a *App) Run() error {
 	// check Prometheus connection
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := a.client.Health(ctx); err != nil {
+		a.logError(err, "prometheus health check")
 		a.status = fmt.Sprintf("Prometheus: %v", err)
 	} else {
+		a.logDebug("Successfully connected to Prometheus")
 		a.status = "Connected to Prometheus"
 	}
 	cancel()
@@ -103,6 +151,8 @@ func (a *App) eventLoop() error {
 }
 
 func (a *App) refresh() {
+	a.logDebug("Refreshing dashboard...")
+
 	ctx, cancel := context.WithTimeout(context.Background(), a.config.Prometheus.Timeout)
 	defer cancel()
 
@@ -110,7 +160,11 @@ func (a *App) refresh() {
 	if len(errs) > 0 {
 		a.status = fmt.Sprintf("Errors: %d", len(errs))
 		a.lastError = errs[0].Error() // store first error for display
+		for i, err := range errs {
+			a.logError(err, fmt.Sprintf("panel refresh %d/%d", i+1, len(errs)))
+		}
 	} else {
+		a.logDebug("Dashboard refreshed successfully")
 		a.status = fmt.Sprintf("Updated: %s", time.Now().Format("15:04:05"))
 		a.lastError = ""
 	}

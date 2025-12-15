@@ -12,6 +12,7 @@ import (
 
 func main() {
 	configPath := flag.String("config", "config.yaml", "path to configuration file")
+	debug := flag.Bool("debug", false, "enable debug mode")
 	flag.Parse()
 
 	cfg, err := config.Load(*configPath)
@@ -20,7 +21,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	application, err := app.New(cfg)
+	application, err := app.New(cfg, *debug)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to initialize app: %v\n", err)
 		os.Exit(1)
