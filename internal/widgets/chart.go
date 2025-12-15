@@ -2,7 +2,7 @@ package widgets
 
 import (
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
-	"git.assilvestrar.club/lourenco/internal/prometheus"
+	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
 	ui "github.com/metaspartan/gotui"
 	"github.com/metaspartan/gotui/widgets"
 )

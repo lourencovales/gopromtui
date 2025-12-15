@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"fmt"
+	"math"
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
@@ -39,7 +40,7 @@ func NewGauge(cfg config.PanelConfig) *Gauge {
 
 // UpdateData updates the gauge with new Prometheus samples
 func (g *Gauge) UpdateData(samples []prometheus.Sample) {
-	if len(sample) == 0 {
+	if len(samples) == 0 {
 		g.gauge.Percent = 0
 		g.gauge.Label = "No data"
 		return
@@ -53,7 +54,7 @@ func (g *Gauge) UpdateData(samples []prometheus.Sample) {
 	}
 
 	// handle nan and inf
-	if math.IsNan(value) || math.IsInf(value, 0) {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
 		g.gauge.Percent = 0
 		g.gauge.Label = "N/A"
 		return

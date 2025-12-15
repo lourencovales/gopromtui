@@ -50,10 +50,10 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("panel %d: id is required", i)
 		}
 
-		if seenIDs[p.ID] {
+		if sendIDs[p.ID] {
 			return fmt.Errorf("panel %d: duplicate id %q", i, p.ID)
 		}
-		seendIDs[p.ID] = true
+		sendIDs[p.ID] = true
 
 		if p.Query == "" {
 			return fmt.Errorf("panel %s: query is required", p.ID)

@@ -6,12 +6,12 @@ import (
 	"log"
 	"os"
 
-	"git.assilvestrar.club/lourenco/gopromtui/app"
-	"git.assilvestrar.club/lourenco/gopromtui/config"
+	"git.assilvestrar.club/lourenco/gopromtui/internal/app"
+	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
 )
 
 func main() {
-	conigPath := flag.String("config", "config.yaml", "path to configuration file")
+	configPath := flag.String("config", "config.yaml", "path to configuration file")
 	flag.Parse()
 
 	cfg, err := config.Load(*configPath)

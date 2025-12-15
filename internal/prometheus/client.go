@@ -3,9 +3,11 @@ package prometheus
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 // Client is a Prometheus API client
@@ -16,8 +18,8 @@ type Client struct {
 
 // NewClient creates a new Prometheus client
 func NewClient(baseURL string, timeout time.Duration) *Client {
-	if timmeout == 0 {
-		timeout = 10 * time.Seconds
+	if timeout == 0 {
+		timeout = 10 * time.Second
 	}
 
 	return &Client{
@@ -86,7 +88,7 @@ func (c *Client) Health(ctx context.Context) error {
 	_, _ = io.Copy(io.Discard, resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("unhealthy: status %d", http.StatusCode)
+		return fmt.Errorf("unhealthy: status %d", resp.StatusCode)
 	}
 
 	return nil
@@ -111,7 +113,7 @@ func (c *Client) Ready(ctx context.Context) error {
 	_, _ = io.Copy(io.Discard, resp.Body)
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errof("not ready: status: %d", http.StatusCode)
+		return fmt.Errorf("not ready: status: %d", resp.StatusCode)
 	}
 
 	return nil
@@ -141,7 +143,7 @@ func (c *Client) doRequest(req *http.Request) (*QueryResponse, error) {
 	}
 
 	if result.Status != "success" {
-		return nil, fmt.Errorf("query failed: %s - %s", result.ErrorType, resultError)
+		return nil, fmt.Errorf("query failed: %s - %s", result.ErrorType, result.Error)
 	}
 
 	return &result, nil

@@ -5,7 +5,7 @@ import (
 	"math"
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
-	"git.assilvestrar.club/lourenco/internal/prometheus"
+	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
 	ui "github.com/metaspartan/gotui"
 	"github.com/metaspartan/gotui/widgets"
 )
@@ -58,7 +58,7 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 	// filter out Nan and Inf values
 	filtered := make([]float64, 0, len(values))
 	for _, v := range values {
-		if !math.IsNan(v) && !math.IsInf(v, 0) {
+		if !math.IsNaN(v) && !math.IsInf(v, 0) {
 			filtered = append(filtered, v)
 		}
 	}

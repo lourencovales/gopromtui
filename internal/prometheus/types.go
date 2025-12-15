@@ -103,7 +103,11 @@ func parseTimestamp(v any) (time.Time, error) {
 func parseValue(v any) (float64, error) {
 	switch val := v.(type) {
 	case string:
-		return strconv.ParseFloat(val, 64), nil
+		i, err := strconv.ParseFloat(val, 64)
+		if err != nil {
+			return 0, fmt.Errorf("error parsing value %v: %w", val, err)
+		}
+		return i, nil
 	case float64:
 		return val, nil
 	case int64:

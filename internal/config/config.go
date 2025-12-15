@@ -62,7 +62,7 @@ func (c *Config) SetDefaults() {
 	}
 
 	if c.Dashboard.RefreshInterval == 0 {
-		c.Dashboard.RefreshInterval = 5 * time.Seconds
+		c.Dashboard.RefreshInterval = 5 * time.Second
 	}
 
 	if c.Dashboard.Title == "" {

@@ -36,7 +36,7 @@ func New(cfg *config.Config) (*Dashboard, error) {
 }
 
 // Title returns the dashboard's title
-func (d *Dashbaord) Title() string {
+func (d *Dashboard) Title() string {
 	return d.title
 }
 
@@ -65,7 +65,7 @@ func (d *Dashboard) Refresh(ctx context.Context, client *prometheus.Client) []er
 	wg.Wait()
 	close(errChan)
 
-	var errs []errors
+	var errs []error
 	for err := range errChan {
 		errs = append(errs, err)
 	}
@@ -80,7 +80,7 @@ func (d *Dashboard) Drawables() []ui.Drawable {
 
 	drawables := make([]ui.Drawable, len(d.panels))
 	for i, panel := range d.panels {
-		drawables[i] = panels.Drawable()
+		drawables[i] = panel.Drawable()
 	}
 	return drawables
 }
@@ -95,8 +95,8 @@ func (d *Dashboard) Resize(width, height int) {
 		panel.Widget.SetRect(
 			panel.Position.X,
 			panel.Position.Y,
-			panel.Position.X+panel.position.Width,
-			panel.Position.Y+panel.position.Heigth,
+			panel.Position.X+panel.Position.Width,
+			panel.Position.Y+panel.Position.Height,
 		)
 	}
 }

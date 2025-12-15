@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
@@ -56,7 +57,7 @@ func NewPanel(cfg config.PanelConfig) (*Panel, error) {
 	if cfg.Step != "" {
 		d, err := time.ParseDuration(cfg.Step)
 		if err != nil {
-			return nil, fmt.Errof("invalid step %q: %w", cfg.Step, err)
+			return nil, fmt.Errorf("invalid step %q: %w", cfg.Step, err)
 		}
 		p.Step = d
 	} else {

@@ -90,11 +90,11 @@ func (a *App) eventLoop() error {
 				a.showHelp()
 			case "<Resize>":
 				if payload, ok := e.Payload.(ui.Resize); ok {
-					a.dashbord.Resize(payload.Width, payload.Height)
+					a.dashboard.Resize(payload.Width, payload.Height)
 					a.render()
 				}
 			}
-		case <-a.Ticker.C:
+		case <-a.ticker.C:
 			a.refresh()
 		case <-a.quit:
 			return nil
@@ -133,13 +133,13 @@ func (a *App) createStatusBar() ui.Drawable {
 	p.Title = a.dashboard.Title()
 
 	statusText := fmt.Sprintf(" %s | Panels: %d | [q] quit | [r] refresh | [?] help",
-		a.status, a.dashboardPanelCount())
+		a.status, a.dashboard.PanelCount())
 
-	if a.lastError != nil {
+	if a.lastError != "" {
 		// truncate if too long
 		errMsg := a.lastError
 		if len(errMsg) > 50 {
-			errMsg = err[:47] + "..."
+			errMsg = errMsg[:47] + "..."
 		}
 		statusText += fmt.Sprintf(" | Last Error: %s", errMsg)
 	}

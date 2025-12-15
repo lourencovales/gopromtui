@@ -5,7 +5,7 @@ import (
 	"math"
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
-	"git.assilvestrar.club/lourenco/internal/prometheus"
+	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
 	ui "github.com/metaspartan/gotui"
 	"github.com/metaspartan/gotui/widgets"
 )
@@ -24,7 +24,7 @@ func NewTable(cfg config.PanelConfig) *Table {
 	t.TextStyle = ui.NewStyle(ui.ColorWhite)
 	t.RowSeparator = true
 	t.FillRow = true
-	t.TextAligment = ui.AlignLeft
+	t.TextAlignment = ui.AlignLeft
 
 	// build header row from columns config
 	headers := make([]string, 0, len(cfg.Columns))
@@ -32,7 +32,7 @@ func NewTable(cfg config.PanelConfig) *Table {
 		if col.Label != "" {
 			headers = append(headers, col.Label)
 		} else if col.Value {
-			headers = append(headrs, "Value")
+			headers = append(headers, "Value")
 		}
 	}
 
@@ -40,8 +40,8 @@ func NewTable(cfg config.PanelConfig) *Table {
 	t.Rows = [][]string{headers}
 
 	// style the header row differently
-	t.RowStyls = map[int]ui.Style{
-		0: ui.NewStyle(ui.ColorYellow, ui.ColorClear, ui.Modififier.Bold),
+	t.RowStyles = map[int]ui.Style{
+		0: ui.NewStyle(ui.ColorYellow, ui.ColorClear, ui.ModifierBold),
 	}
 
 	return &Table{
@@ -57,28 +57,31 @@ func (t *Table) UpdateData(samples []prometheus.Sample) {
 	rows := [][]string{t.headers}
 
 	for _, sample := range samples {
-		if col.Label != "" {
-			// extract label value from metric
-			if val := sample.GetLabel(col.Label); val != "" {
-				row = append(row, val)
-			} else {
-				row = append(row, "-")
-			}
-		} else if col.Value {
-			// extract metric value
-			val, _, err := sample.GetInstantValue()
-			if err != nil {
-				row = append(row, "error")
-			} else if math.IsNan(val) || math.IsInf(val, 0) {
-				row = append(row, "N/A")
-			} else {
-				row = append(row, formatValue(val))
+		row := make([]string, 0, len(t.columns))
+
+		for _, col := range t.columns {
+			if col.Label != "" {
+				// extract label value from metric
+				if val := sample.GetLabel(col.Label); val != "" {
+					row = append(row, val)
+				} else {
+					row = append(row, "-")
+				}
+			} else if col.Value {
+				// extract metric value
+				val, _, err := sample.GetInstantValue()
+				if err != nil {
+					row = append(row, "error")
+				} else if math.IsNaN(val) || math.IsInf(val, 0) {
+					row = append(row, "N/A")
+				} else {
+					row = append(row, formatValue(val))
+				}
 			}
 		}
-	}
-
-	if len(row) > 0 {
-		rows = append(rows, row)
+		if len(row) > 0 {
+			rows = append(rows, row)
+		}
 	}
 
 	t.table.Rows = rows
