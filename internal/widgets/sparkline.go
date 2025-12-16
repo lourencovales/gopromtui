@@ -27,15 +27,10 @@ func NewSparkline(cfg config.PanelConfig) *Sparkline {
 	slg := widgets.NewSparklineGroup(sl)
 	slg.Title = cfg.Title
 
-	maxPoints := cfg.Position.Width - 2
-	if maxPoints < 10 {
-		maxPoints = 10
-	}
-
 	return &Sparkline{
 		sparkline: sl,
 		group:     slg,
-		maxPoints: maxPoints,
+		maxPoints: 100, // reasonable default for sparkline data
 		title:     cfg.Title,
 	}
 }

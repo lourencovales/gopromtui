@@ -82,14 +82,6 @@ func NewPanel(cfg config.PanelConfig) (*Panel, error) {
 		return nil, fmt.Errorf("unknown panel type: %s", cfg.Type)
 	}
 
-	// set initial widget position
-	p.Widget.SetRect(
-		cfg.Position.X,
-		cfg.Position.Y,
-		cfg.Position.X+cfg.Position.Width,
-		cfg.Position.Y+cfg.Position.Height,
-	)
-
 	return p, nil
 }
 
@@ -119,13 +111,4 @@ func (p *Panel) Update(ctx context.Context, client *prometheus.Client) error {
 // Drawable returns the widget's drawable interface
 func (p *Panel) Drawable() ui.Drawable {
 	return p.Widget.Drawable()
-}
-
-// SetRect updates the panel's position
-func (p *Panel) SetRect(x1, y1, x2, y2 int) {
-	p.Widget.SetRect(x1, y1, x2, y2)
-	p.Position.X = x1
-	p.Position.Y = y1
-	p.Position.Width = x2 - x1
-	p.Position.Height = y2 - y1
 }

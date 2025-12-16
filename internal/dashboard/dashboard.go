@@ -85,19 +85,20 @@ func (d *Dashboard) Drawables() []ui.Drawable {
 	return drawables
 }
 
-// Resize handles terminal resize events
+// Resize handles terminal resize events and recalculates panel positions
 func (d *Dashboard) Resize(width, height int) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	// TODO: implement percent based layout
+	// reserve space for status bar (3 rows at bottom)
+	usableHeight := height - 3
+
 	for _, panel := range d.panels {
-		panel.Widget.SetRect(
-			panel.Position.X,
-			panel.Position.Y,
-			panel.Position.X+panel.Position.Width,
-			panel.Position.Y+panel.Position.Height,
-		)
+		x1 := int(float64(width) * panel.Position.X / 100)
+		y1 := int(float64(usableHeight) * panel.Position.Y / 100)
+		x2 := x1 + int(float64(width)*panel.Position.Width/100)
+		y2 := y1 + int(float64(usableHeight)*panel.Position.Height/100)
+		panel.Widget.SetRect(x1, y1, x2, y2)
 	}
 }
 

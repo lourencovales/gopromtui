@@ -35,12 +35,12 @@ type PanelConfig struct {
 	Columns    []ColumnConfig   `yaml:"columns,omitempty"`
 }
 
-// PositionConfig defines panel position and dimensions
+// PositionConfig defines panel position and dimensions as percentages (0-100)
 type PositionConfig struct {
-	X      int `yaml:"x"`
-	Y      int `yaml:"y"`
-	Width  int `yaml:"width"`
-	Height int `yaml:"height"`
+	X      float64 `yaml:"x"`      // percentage from left edge (0-100)
+	Y      float64 `yaml:"y"`      // percentage from top edge (0-100)
+	Width  float64 `yaml:"width"`  // percentage of terminal width (0-100)
+	Height float64 `yaml:"height"` // percentage of terminal height (0-100)
 }
 
 // ThresholdConfig defines warnings and critical thresholds for gauges

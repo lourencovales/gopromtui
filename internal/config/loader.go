@@ -62,11 +62,24 @@ func validate(cfg *Config) error {
 			return fmt.Errorf("panel %s: invalid type %q", p.ID, p.Type)
 		}
 
-		if p.Position.Width <= 0 {
-			return fmt.Errorf("panel %s: width must be positive", p.ID)
+		// validate percentage positions (0-100 range)
+		if p.Position.X < 0 || p.Position.X > 100 {
+			return fmt.Errorf("panel %s: x must be between 0 and 100", p.ID)
 		}
-		if p.Position.Height <= 0 {
-			return fmt.Errorf("panel %s: height must be positive", p.ID)
+		if p.Position.Y < 0 || p.Position.Y > 100 {
+			return fmt.Errorf("panel %s: y must be between 0 and 100", p.ID)
+		}
+		if p.Position.Width <= 0 || p.Position.Width > 100 {
+			return fmt.Errorf("panel %s: width must be between 0 and 100", p.ID)
+		}
+		if p.Position.Height <= 0 || p.Position.Height > 100 {
+			return fmt.Errorf("panel %s: height must be between 0 and 100", p.ID)
+		}
+		if p.Position.X+p.Position.Width > 100 {
+			return fmt.Errorf("panel %s: x + width exceeds 100%%", p.ID)
+		}
+		if p.Position.Y+p.Position.Height > 100 {
+			return fmt.Errorf("panel %s: y + height exceeds 100%%", p.ID)
 		}
 	}
 

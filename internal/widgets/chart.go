@@ -30,14 +30,9 @@ func NewChart(cfg config.PanelConfig) *Chart {
 	p.PlotType = widgets.LineChart
 	p.ShowAxes = true
 
-	maxPoints := cfg.Position.Width - 4 // account for border/axes
-	if maxPoints < 10 {
-		maxPoints = 10
-	}
-
 	return &Chart{
 		plot:      p,
-		maxPoints: maxPoints,
+		maxPoints: 100, // reasonable default for time-series data
 		title:     cfg.Title,
 	}
 }

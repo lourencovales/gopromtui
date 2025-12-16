@@ -95,6 +95,10 @@ func (a *App) Run() error {
 	}
 	defer ui.Close()
 
+	// set initial panel positions based on terminal size
+	termWidth, termHeight := ui.TerminalDimensions()
+	a.dashboard.Resize(termWidth, termHeight)
+
 	// check Prometheus connection
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := a.client.Health(ctx); err != nil {
