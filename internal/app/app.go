@@ -34,6 +34,7 @@ type App struct {
 	status      string
 	lastError   string
 	debug       bool
+	debugMu     sync.Mutex // protects debugLogs
 	debugLogs   []string
 }
 
@@ -125,6 +126,13 @@ func (a *App) getDashboardCount() int {
 	return len(a.dashboards)
 }
 
+// getActiveIndexAndCount atomically gets both values to avoid race conditions
+func (a *App) getActiveIndexAndCount() (int, int) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.activeIndex, len(a.dashboards)
+}
+
 // setStatus is a helper to safely set status
 func (a *App) setStatus(status string) {
 	a.mu.Lock()
@@ -139,11 +147,12 @@ func (a *App) setError(err string) {
 	a.lastError = err
 }
 
-// getstatusInfo is a helper to safely read status for rendering
-func (a *App) getStatusInfo() (status, lastError string, acticeIdx, dashCount, panelCount int) {
+// getStatusInfo is a helper to safely read status for rendering
+func (a *App) getStatusInfo() (status, lastError, dashTitle string, activeIdx, dashCount, panelCount int) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
-	return a.status, a.lastError, a.activeIndex, len(a.dashboards), a.activeDashboardUnsafe().PanelCount()
+	dash := a.activeDashboardUnsafe()
+	return a.status, a.lastError, dash.Title(), a.activeIndex, len(a.dashboards), dash.PanelCount()
 }
 
 func (a *App) activeDashboardUnsafe() *dashboard.Dashboard {
@@ -154,27 +163,51 @@ func (a *App) activeDashboardUnsafe() *dashboard.Dashboard {
 	return a.dashboards[a.activeIndex]
 }
 
+const maxDebugLogs = 1000 // cap debug log growth
+
 // logDebug logs a message if debug mode is enabled
 func (a *App) logDebug(format string, args ...any) {
-	if a.debug {
-		msg := fmt.Sprintf("[DEBUG] %s %s", time.Now().Format("15:04:05.000"), fmt.Sprintf(format, args...))
-		a.debugLogs = append(a.debugLogs, msg)
+	if !a.debug {
+		return
 	}
+	msg := fmt.Sprintf("[DEBUG] %s %s", time.Now().Format("15:04:05.000"), fmt.Sprintf(format, args...))
+	a.debugMu.Lock()
+	if len(a.debugLogs) >= maxDebugLogs {
+		// drop oldest logs when at capacity
+		a.debugLogs = a.debugLogs[len(a.debugLogs)-maxDebugLogs/2:]
+	}
+	a.debugLogs = append(a.debugLogs, msg)
+	a.debugMu.Unlock()
 }
 
 // logError logs an error if debug mode is enabled
 func (a *App) logError(err error, context string) {
-	if a.debug {
-		msg := fmt.Sprintf("[ERROR] %s [%s]: %v", time.Now().Format("15:04:05.000"), context, err)
-		a.debugLogs = append(a.debugLogs, msg)
+	if !a.debug {
+		return
 	}
+	msg := fmt.Sprintf("[ERROR] %s [%s]: %v", time.Now().Format("15:04:05.000"), context, err)
+	a.debugMu.Lock()
+	if len(a.debugLogs) >= maxDebugLogs {
+		// drop oldest logs when at capacity
+		a.debugLogs = a.debugLogs[len(a.debugLogs)-maxDebugLogs/2:]
+	}
+	a.debugLogs = append(a.debugLogs, msg)
+	a.debugMu.Unlock()
 }
 
 // dumpDebugLogs prints all collected debug logs to stderr
 func (a *App) dumpDebugLogs() {
-	if a.debug && len(a.debugLogs) > 0 {
+	if !a.debug {
+		return
+	}
+	a.debugMu.Lock()
+	logs := make([]string, len(a.debugLogs))
+	copy(logs, a.debugLogs)
+	a.debugMu.Unlock()
+
+	if len(logs) > 0 {
 		fmt.Fprintln(os.Stderr, "\n=== LOGS ===")
-		for _, msg := range a.debugLogs {
+		for _, msg := range logs {
 			fmt.Fprintln(os.Stderr, msg)
 		}
 		fmt.Fprintln(os.Stderr, "=== ===")
@@ -230,7 +263,7 @@ func (a *App) eventLoop() error {
 			case "q", "<C-c>", "<Escape>":
 				return nil
 			case "r", "R":
-				a.status = "Refreshing..."
+				a.setStatus("Refreshing...")
 				a.render()
 				a.refresh()
 			case "?", "h", "H":
@@ -243,31 +276,32 @@ func (a *App) eventLoop() error {
 				}
 			// Tab switching
 			case "<Tab>":
-				count := a.getDashboardCount()
+				idx, count := a.getActiveIndexAndCount()
 				if count > 0 {
-					a.switchDashboard((a.activeIndex + 1) % count)
+					a.switchDashboard((idx + 1) % count)
 				}
 			case "<BackTab>": // Shift+Tab
-				count := a.getDashboardCount()
+				idx, count := a.getActiveIndexAndCount()
 				if count > 0 {
-					a.switchDashboard((a.activeIndex - 1 + count) % count)
+					a.switchDashboard((idx - 1 + count) % count)
 				}
 			case "<Left>":
-				count := a.getDashboardCount()
+				idx, count := a.getActiveIndexAndCount()
 				if count > 0 {
-					a.switchDashboard((a.activeIndex - 1 + count) % count)
+					a.switchDashboard((idx - 1 + count) % count)
 				}
 			case "<Right>":
-				count := a.getDashboardCount()
+				idx, count := a.getActiveIndexAndCount()
 				if count > 0 {
-					a.switchDashboard((a.activeIndex + 1) % count)
+					a.switchDashboard((idx + 1) % count)
 				}
 			case "1", "2", "3", "4", "5", "6", "7", "8", "9":
-				idx := int(e.ID[0] - '1') // '1' -> 0, '2' -> 1, etc.
-				if idx < a.getDashboardCount() {
-					a.switchDashboard(idx)
+				targetIdx := int(e.ID[0] - '1') // '1' -> 0, '2' -> 1, etc.
+				count := a.getDashboardCount()
+				if targetIdx < count {
+					a.switchDashboard(targetIdx)
 				} else {
-					a.setStatus(fmt.Sprintf("only %d dashboard(s) available", a.getDashboardCount()))
+					a.setStatus(fmt.Sprintf("only %d dashboard(s) available", count))
 					a.render()
 				}
 			}
@@ -380,14 +414,14 @@ func (a *App) createStatusBar() ui.Drawable {
 	p := widgets.NewParagraph()
 
 	// Get all status info atomically
-	status, lastError, activeIdx, dashCount, panelCount := a.getStatusInfo()
+	status, lastError, dashTitle, activeIdx, dashCount, panelCount := a.getStatusInfo()
 
-	p.Title = a.activeDashboard().Title()
+	p.Title = dashTitle
 
 	statusText := fmt.Sprintf(" %s | Tab %d/%d | Panels: %d | [q] quit [r] refresh [Tab/1-9] switch [?] help",
 		status, activeIdx+1, dashCount, panelCount)
 
-	if a.lastError != "" {
+	if lastError != "" {
 		// truncate if too long
 		errMsg := lastError
 		if len(errMsg) > 50 {
@@ -407,7 +441,7 @@ func (a *App) createStatusBar() ui.Drawable {
 }
 
 func (a *App) showHelp() {
-	a.status = "q=quit r=refresh Tab/arrows=switch 1-9=jump ?=help"
+	a.setStatus("q=quit r=refresh Tab/arrows=switch 1-9=jump ?=help")
 	a.render()
 }
 

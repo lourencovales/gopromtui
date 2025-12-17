@@ -26,8 +26,8 @@ func NewGauge(cfg config.PanelConfig) *Gauge {
 	var thresh Thresholds
 	if cfg.Thresholds != nil {
 		thresh = Thresholds{
-			Warning:  cfg.Thresholds.Warning,
-			Critical: cfg.Thresholds.Critical,
+			Warning:  &cfg.Thresholds.Warning,
+			Critical: &cfg.Thresholds.Critical,
 		}
 	}
 

@@ -18,18 +18,19 @@ type MetricWidget interface {
 }
 
 // Thresholds defines warning and critical thresholds for visual indicators
+// Pointer types allow distinguishing between "not set" and "set to zero"
 type Thresholds struct {
-	Warning  float64
-	Critical float64
+	Warning  *float64
+	Critical *float64
 }
 
 // ThresholdColor returns the appropriate color based on the value and thresholds
 func (t Thresholds) ThresholdColor(value float64) ui.Color {
-	if t.Critical > 0 && value >= t.Critical {
+	if t.Critical != nil && value >= *t.Critical {
 		return ui.ColorRed
 	}
 
-	if t.Warning > 0 && value >= t.Warning {
+	if t.Warning != nil && value >= *t.Warning {
 		return ui.ColorYellow
 	}
 

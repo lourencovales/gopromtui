@@ -99,14 +99,6 @@ func (t *Table) Drawable() ui.Drawable {
 
 // formatValue formats a metric value for display
 func formatValue(val float64) string {
-	// special handling for common status values
-	if val == 1 {
-		return "UP"
-	}
-	if val == 0 {
-		return "DOWN"
-	}
-
 	// format based on magnitude
 	absVal := math.Abs(val)
 	switch {

@@ -9,6 +9,11 @@ import (
 	ui "github.com/metaspartan/gotui"
 )
 
+// ptr is a helper to create float64 pointers for tests
+func ptr(f float64) *float64 {
+	return &f
+}
+
 func TestThresholdColor(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -18,49 +23,55 @@ func TestThresholdColor(t *testing.T) {
 	}{
 		{
 			name:       "below warning",
-			thresholds: Thresholds{Warning: 70, Critical: 90},
+			thresholds: Thresholds{Warning: ptr(70), Critical: ptr(90)},
 			value:      50,
 			expected:   ui.ColorGreen,
 		},
 		{
 			name:       "at warning",
-			thresholds: Thresholds{Warning: 70, Critical: 90},
+			thresholds: Thresholds{Warning: ptr(70), Critical: ptr(90)},
 			value:      70,
 			expected:   ui.ColorYellow,
 		},
 		{
 			name:       "between warning and critical",
-			thresholds: Thresholds{Warning: 70, Critical: 90},
+			thresholds: Thresholds{Warning: ptr(70), Critical: ptr(90)},
 			value:      80,
 			expected:   ui.ColorYellow,
 		},
 		{
 			name:       "at critical",
-			thresholds: Thresholds{Warning: 70, Critical: 90},
+			thresholds: Thresholds{Warning: ptr(70), Critical: ptr(90)},
 			value:      90,
 			expected:   ui.ColorRed,
 		},
 		{
 			name:       "above critical",
-			thresholds: Thresholds{Warning: 70, Critical: 90},
+			thresholds: Thresholds{Warning: ptr(70), Critical: ptr(90)},
 			value:      100,
 			expected:   ui.ColorRed,
 		},
 		{
-			name:       "zero thresholds",
-			thresholds: Thresholds{Warning: 0, Critical: 0},
+			name:       "nil thresholds",
+			thresholds: Thresholds{Warning: nil, Critical: nil},
 			value:      100,
 			expected:   ui.ColorGreen,
 		},
 		{
+			name:       "zero thresholds - should trigger",
+			thresholds: Thresholds{Warning: ptr(0), Critical: ptr(0)},
+			value:      0,
+			expected:   ui.ColorRed, // critical at 0, value is 0
+		},
+		{
 			name:       "only warning set",
-			thresholds: Thresholds{Warning: 50, Critical: 0},
+			thresholds: Thresholds{Warning: ptr(50), Critical: nil},
 			value:      60,
 			expected:   ui.ColorYellow,
 		},
 		{
 			name:       "only critical set",
-			thresholds: Thresholds{Warning: 0, Critical: 80},
+			thresholds: Thresholds{Warning: nil, Critical: ptr(80)},
 			value:      90,
 			expected:   ui.ColorRed,
 		},
@@ -486,8 +497,8 @@ func TestFormatValue(t *testing.T) {
 		input    float64
 		expected string
 	}{
-		{0, "DOWN"},
-		{1, "UP"},
+		{0, "0.00"},
+		{1, "1.00"},
 		{42.5, "42.50"},
 		{0.001, "0.0010"},
 		{0.1, "0.10"},

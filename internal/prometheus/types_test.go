@@ -386,6 +386,7 @@ func TestParseValue(t *testing.T) {
 }
 
 func TestFormatDuration(t *testing.T) {
+	// formatDuration always uses seconds for precision - Prometheus accepts seconds
 	tests := []struct {
 		input    time.Duration
 		expected string
@@ -393,11 +394,11 @@ func TestFormatDuration(t *testing.T) {
 		{15 * time.Second, "15s"},
 		{30 * time.Second, "30s"},
 		{59 * time.Second, "59s"},
-		{1 * time.Minute, "1m"},
-		{5 * time.Minute, "5m"},
-		{59 * time.Minute, "59m"},
-		{1 * time.Hour, "1h"},
-		{24 * time.Hour, "24h"},
+		{1 * time.Minute, "60s"},
+		{5 * time.Minute, "300s"},
+		{59 * time.Minute, "3540s"},
+		{1 * time.Hour, "3600s"},
+		{24 * time.Hour, "86400s"},
 	}
 
 	for _, tt := range tests {
