@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"fmt"
+	"math"
 	"sync"
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
@@ -95,11 +96,30 @@ func (d *Dashboard) Resize(width, height, topOffset, bottomOffset int) {
 
 	usableHeight := height - topOffset - bottomOffset
 
+	if usableHeight <= 0 || width <= 0 {
+		return // sanity check
+	}
+
 	for _, panel := range d.panels {
-		x1 := int(float64(width) * panel.Position.X / 100)
-		y1 := topOffset + int(float64(usableHeight)*panel.Position.Y/100)
-		x2 := x1 + int(float64(width)*panel.Position.Width/100)
-		y2 := y1 + int(float64(usableHeight)*panel.Position.Height/100)
+		x1 := int(math.Round(float64(width) * panel.Position.X / 100))
+		y1 := topOffset + int(math.Round(float64(usableHeight)*panel.Position.Y/100))
+		x2 := x1 + int(math.Round(float64(width)*panel.Position.Width/100))
+		y2 := y1 + int(math.Round(float64(usableHeight)*panel.Position.Height/100))
+
+		// clamping to valid bounds
+		if x2 > width {
+			x2 = width
+		}
+		if y2 > topOffset+usableHeight {
+			y2 = topOffset + usableHeight
+		}
+		if x2 <= x1 {
+			x2 = x1 + 1
+		}
+		if y2 <= y1 {
+			y2 = y1 + 2
+		}
+
 		panel.Widget.SetRect(x1, y1, x2, y2)
 	}
 }
