@@ -85,7 +85,7 @@ func (s *Sample) GetLabel(name string) string {
 	return s.Metric[name]
 }
 
-// parseTimestamp convets an `any` to a time.Time
+// parseTimestamp converts an `any` to a time.Time
 func parseTimestamp(v any) (time.Time, error) {
 	switch ts := v.(type) {
 	case float64:

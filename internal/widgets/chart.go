@@ -14,7 +14,7 @@ type Chart struct {
 	title     string
 }
 
-// NewChart creats a new Chart widget
+// NewChart creates a new Chart widget
 func NewChart(cfg config.PanelConfig) *Chart {
 	p := widgets.NewPlot()
 	p.Title = cfg.Title
@@ -77,7 +77,7 @@ func (c *Chart) UpdateData(samples []prometheus.Sample) {
 // SetRect sets the widget's position and dimensions
 func (c *Chart) SetRect(x1, y1, x2, y2 int) {
 	c.plot.SetRect(x1, y1, x2, y2)
-	c.maxPoints = x1 - x1 - 4
+	c.maxPoints = x2 - x1 - 4
 	if c.maxPoints < 10 {
 		c.maxPoints = 10
 	}

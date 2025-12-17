@@ -25,7 +25,7 @@ type DashboardConfig struct {
 type PanelConfig struct {
 	ID         string           `yaml:"id"`
 	Title      string           `yaml:"title"`
-	Type       string           `yaml:"type"` // chard, gauge, table, sparkline
+	Type       string           `yaml:"type"` // chart, gauge, table, sparkline
 	Position   PositionConfig   `yaml:"position"`
 	Query      string           `yaml:"query"`
 	Unit       string           `yaml:"unit"`

@@ -44,16 +44,16 @@ func validate(cfg *Config) error {
 		"sparkline": true,
 	}
 
-	sendIDs := make(map[string]bool)
+	seenIDs := make(map[string]bool)
 	for i, p := range cfg.Panels {
 		if p.ID == "" {
 			return fmt.Errorf("panel %d: id is required", i)
 		}
 
-		if sendIDs[p.ID] {
+		if seenIDs[p.ID] {
 			return fmt.Errorf("panel %d: duplicate id %q", i, p.ID)
 		}
-		sendIDs[p.ID] = true
+		seenIDs[p.ID] = true
 
 		if p.Query == "" {
 			return fmt.Errorf("panel %s: query is required", p.ID)
