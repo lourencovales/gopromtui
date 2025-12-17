@@ -22,6 +22,7 @@ const (
 
 // App represents the main application
 type App struct {
+	mu          sync.RWMutex
 	config      *config.Config
 	client      *prometheus.Client
 	dashboards  []*dashboard.Dashboard
@@ -56,6 +57,11 @@ func New(cfg *config.Config, debug bool) (*App, error) {
 		})
 	}
 
+	// we need at least one dashboard
+	if len(dashboards) == 0 {
+		return nil, fmt.Errorf("at least one dashboard is required")
+	}
+
 	// Create tab bar
 	tabBar := appwidgets.NewTabBar()
 	tabBar.SetTabs(tabInfos)
@@ -85,12 +91,67 @@ func New(cfg *config.Config, debug bool) (*App, error) {
 
 // activeDashboard returns the currently active dashboard
 func (a *App) activeDashboard() *dashboard.Dashboard {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	if a.activeIndex < 0 || a.activeIndex >= len(a.dashboards) {
+		return a.dashboards[0] // fallback to first dashboard
+	}
 	return a.dashboards[a.activeIndex]
 }
 
 // activeRefreshInterval returns the refresh interval for the active dashboard
 func (a *App) activeRefreshInterval() time.Duration {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	if a.activeIndex < 0 || a.activeIndex >= len(a.config.Dashboards) {
+		return 5 * time.Second // safe default
+	}
 	return a.config.Dashboards[a.activeIndex].RefreshInterval
+}
+
+// getActiveIndex is a helper to safely get an index
+func (a *App) getActiveIndex() int {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.activeIndex
+}
+
+// getDashboardCount is a helper to safely get dasbhoard count
+func (a *App) getDashboardCount() int {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return len(a.dashboards)
+}
+
+// setStatus is a helper to safely set status
+func (a *App) setStatus(status string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.status = status
+}
+
+// setError is a helper to safely set an error
+func (a *App) setError(err string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.lastError = err
+}
+
+// getstatusInfo is a helper to safely read status for rendering
+func (a *App) getStatusInfo() (status, lastError string, acticeIdx, dashCount, panelCount int) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.status, a.lastError, a.activeIndex, len(a.dashboards), a.activeDashboardUnsafe().PanelCount()
+}
+
+func (a *App) activeDashboardUnsafe() *dashboard.Dashboard {
+	// this is unsafe -- caller must hold the lock
+	if a.activeIndex < 0 || a.activeIndex >= len(a.dashboards) {
+		return a.dashboards[0]
+	}
+	return a.dashboards[a.activeIndex]
 }
 
 // logDebug logs a message if debug mode is enabled
@@ -182,17 +243,32 @@ func (a *App) eventLoop() error {
 				}
 			// Tab switching
 			case "<Tab>":
-				a.switchDashboard((a.activeIndex + 1) % len(a.dashboards))
+				count := a.getDashboardCount()
+				if count > 0 {
+					a.switchDashboard((a.activeIndex + 1) % count)
+				}
 			case "<BackTab>": // Shift+Tab
-				a.switchDashboard((a.activeIndex - 1 + len(a.dashboards)) % len(a.dashboards))
+				count := a.getDashboardCount()
+				if count > 0 {
+					a.switchDashboard((a.activeIndex - 1 + count) % count)
+				}
 			case "<Left>":
-				a.switchDashboard((a.activeIndex - 1 + len(a.dashboards)) % len(a.dashboards))
+				count := a.getDashboardCount()
+				if count > 0 {
+					a.switchDashboard((a.activeIndex - 1 + count) % count)
+				}
 			case "<Right>":
-				a.switchDashboard((a.activeIndex + 1) % len(a.dashboards))
+				count := a.getDashboardCount()
+				if count > 0 {
+					a.switchDashboard((a.activeIndex + 1) % count)
+				}
 			case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 				idx := int(e.ID[0] - '1') // '1' -> 0, '2' -> 1, etc.
-				if idx < len(a.dashboards) {
+				if idx < a.getDashboardCount() {
 					a.switchDashboard(idx)
+				} else {
+					a.setStatus(fmt.Sprintf("only %d dashboard(s) available", a.getDashboardCount()))
+					a.render()
 				}
 			}
 		case <-a.ticker.C:
@@ -204,26 +280,60 @@ func (a *App) eventLoop() error {
 }
 
 func (a *App) switchDashboard(index int) {
+	a.mu.Lock()
+
 	if index == a.activeIndex || index < 0 || index >= len(a.dashboards) {
+		a.mu.Unlock()
 		return
 	}
 
 	a.activeIndex = index
+	targetDashboard := a.dashboards[index]
+	refreshInterval := a.config.Dashboards[index].RefreshInterval
+	dashTitle := targetDashboard.Title()
+
+	a.mu.Unlock()
+
 	a.tabBar.SetActive(index)
 
 	// Resize the newly active dashboard
 	termWidth, termHeight := ui.TerminalDimensions()
-	a.activeDashboard().Resize(termWidth, termHeight, tabBarHeight, statusBarHeight)
+	targetDashboard.Resize(termWidth, termHeight, tabBarHeight, statusBarHeight)
 
 	// Reset ticker to new dashboard's interval
-	a.ticker.Reset(a.activeRefreshInterval())
+	a.ticker.Reset(refreshInterval)
 
 	// Update status and render
-	a.status = fmt.Sprintf("Switched to: %s", a.activeDashboard().Title())
+	a.setStatus(fmt.Sprintf("Switched to: %s", dashTitle))
 	a.render()
 
 	// Trigger refresh for new dashboard
-	go a.refresh()
+	go a.refreshDashboard(targetDashboard)
+}
+
+func (a *App) refreshDashboard(dash *dashboard.Dashboard) {
+	a.logDebug("Refreshing dashboard...")
+
+	ctx, cancel := context.WithTimeout(context.Background(), a.config.Prometheus.Timeout)
+	defer cancel()
+
+	errs := dash.Refresh(ctx, a.client)
+
+	a.mu.Lock()
+	if len(errs) > 0 {
+		a.status = fmt.Sprintf("Errors: %d", len(errs))
+		a.lastError = errs[0].Error()
+		for i, err := range errs {
+			a.logError(err, fmt.Sprintf("panel refresh %d/%d", i+1, len(errs)))
+		}
+	} else {
+		a.logDebug("Dashboard refreshed successfully")
+		a.status = fmt.Sprintf("Updated: %s", time.Now().Format("15:04:05"))
+		a.lastError = ""
+	}
+	a.mu.Unlock()
+
+	a.render()
 }
 
 func (a *App) refresh() {
@@ -232,7 +342,11 @@ func (a *App) refresh() {
 	ctx, cancel := context.WithTimeout(context.Background(), a.config.Prometheus.Timeout)
 	defer cancel()
 
-	errs := a.activeDashboard().Refresh(ctx, a.client)
+	dash := a.activeDashboard()
+
+	errs := dash.Refresh(ctx, a.client)
+
+	a.mu.Lock()
 	if len(errs) > 0 {
 		a.status = fmt.Sprintf("Errors: %d", len(errs))
 		a.lastError = errs[0].Error() // store first error for display
@@ -244,6 +358,7 @@ func (a *App) refresh() {
 		a.status = fmt.Sprintf("Updated: %s", time.Now().Format("15:04:05"))
 		a.lastError = ""
 	}
+	a.mu.Unlock()
 
 	a.render()
 }
@@ -263,14 +378,18 @@ func (a *App) render() {
 
 func (a *App) createStatusBar() ui.Drawable {
 	p := widgets.NewParagraph()
+
+	// Get all status info atomically
+	status, lastError, activeIdx, dashCount, panelCount := a.getStatusInfo()
+
 	p.Title = a.activeDashboard().Title()
 
 	statusText := fmt.Sprintf(" %s | Tab %d/%d | Panels: %d | [q] quit [r] refresh [Tab/1-9] switch [?] help",
-		a.status, a.activeIndex+1, len(a.dashboards), a.activeDashboard().PanelCount())
+		status, activeIdx+1, dashCount, panelCount)
 
 	if a.lastError != "" {
 		// truncate if too long
-		errMsg := a.lastError
+		errMsg := lastError
 		if len(errMsg) > 50 {
 			errMsg = errMsg[:47] + "..."
 		}
