@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
@@ -20,6 +21,7 @@ type App struct {
 	dashboard *dashboard.Dashboard
 	ticker    *time.Ticker
 	quit      chan struct{}
+	stopOnce  sync.Once
 	status    string
 	lastError string
 	debug     bool
@@ -219,5 +221,7 @@ func (a *App) showHelp() {
 
 // stop gracefully
 func (a *App) Stop() {
-	close(a.quit)
+	a.stopOnce.Do(func() {
+		close(a.quit)
+	})
 }
