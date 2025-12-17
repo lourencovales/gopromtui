@@ -128,17 +128,15 @@ func TestSampleGetRangeValues(t *testing.T) {
 			expectError: false,
 		},
 		{
-			name: "skips invalid entries",
+			name: "invalid timestamp returns error",
 			sample: Sample{
 				Values: [][]any{
 					{float64(1700000000), "10"},
-					{"invalid", "20"}, // invalid timestamp, skipped
+					{"invalid", "20"}, // invalid timestamp
 					{float64(1700000030), "30"},
 				},
 			},
-			expectLen:    2,
-			expectValues: []float64{10, 30},
-			expectError:  false,
+			expectError: true,
 		},
 		{
 			name: "invalid format returns error",

@@ -62,12 +62,12 @@ func (s *Sample) GetRangeValues() ([]float64, []time.Time, error) {
 
 		ts, err := parseTimestamp(v[0])
 		if err != nil {
-			continue // skip invalid timestamp
+			return nil, nil, fmt.Errorf("invalid timestamp at index %d: %w", i, err)
 		}
 
 		val, err := parseValue(v[1])
 		if err != nil {
-			continue // skip invalid value
+			return nil, nil, fmt.Errorf("invalid value at index %d: %w", i, err)
 		}
 
 		timestamps = append(timestamps, ts)
