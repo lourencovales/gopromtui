@@ -58,11 +58,17 @@ jobs:
         run: |
           VERSION=${{ steps.version.outputs.VERSION }} make cross-build
 
+      - name: Get tag message
+        id: tag_message
+        run: |
+          echo 'MESSAGE<<EOF' >> $GITHUB_OUTPUT
+          git tag -l --format='%(contents)' ${{ steps.version.outputs.VERSION }} >> $GITHUB_OUTPUT
+          echo 'EOF' >> $GITHUB_OUTPUT
+
       - name: Create release
         uses: softprops/action-gh-release@v1
         with:
           files: |
             dist/gopromtui-linux-amd64
             dist/gopromtui-linux-arm64
-          generate_release_notes: true
-
+          body: ${{ steps.tag_message.outputs.MESSAGE }}
