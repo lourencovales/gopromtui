@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,6 +152,81 @@ func TestNewDashboard(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNewDashboardErrorMessages(t *testing.T) {
+	t.Run("invalid panel type error mentions the type", func(t *testing.T) {
+		def := config.DashboardDefinition{
+			ID:    "test",
+			Title: "Test",
+			Panels: []config.PanelConfig{{
+				ID:       "panel1",
+				Title:    "Test Panel",
+				Type:     "invalid_widget_type",
+				Query:    "up",
+				Position: config.PositionConfig{X: 0, Y: 0, Width: 50, Height: 50},
+			}},
+		}
+
+		_, err := New(def)
+		if err == nil {
+			t.Fatal("expected error for invalid panel type")
+		}
+
+		// Error should mention the invalid type
+		if !strings.Contains(err.Error(), "invalid_widget_type") {
+			t.Errorf("error should mention invalid type 'invalid_widget_type', got: %v", err)
+		}
+	})
+
+	t.Run("invalid panel type error mentions panel ID", func(t *testing.T) {
+		def := config.DashboardDefinition{
+			ID:    "test",
+			Title: "Test",
+			Panels: []config.PanelConfig{{
+				ID:       "my_panel_id",
+				Title:    "Test Panel",
+				Type:     "unknown",
+				Query:    "up",
+				Position: config.PositionConfig{X: 0, Y: 0, Width: 50, Height: 50},
+			}},
+		}
+
+		_, err := New(def)
+		if err == nil {
+			t.Fatal("expected error for invalid panel type")
+		}
+
+		// Error should mention the panel ID for debugging
+		if !strings.Contains(err.Error(), "my_panel_id") {
+			t.Errorf("error should mention panel ID 'my_panel_id', got: %v", err)
+		}
+	})
+
+	t.Run("invalid range duration error is descriptive", func(t *testing.T) {
+		def := config.DashboardDefinition{
+			ID:    "test",
+			Title: "Test",
+			Panels: []config.PanelConfig{{
+				ID:       "panel1",
+				Title:    "Test Panel",
+				Type:     "chart",
+				Query:    "up",
+				Range:    "invalid_duration",
+				Position: config.PositionConfig{X: 0, Y: 0, Width: 50, Height: 50},
+			}},
+		}
+
+		_, err := New(def)
+		if err == nil {
+			t.Fatal("expected error for invalid range duration")
+		}
+
+		// Error should mention the invalid range value
+		if !strings.Contains(err.Error(), "invalid_duration") {
+			t.Errorf("error should mention invalid range 'invalid_duration', got: %v", err)
+		}
+	})
 }
 
 func TestDashboardTitle(t *testing.T) {
