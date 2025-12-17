@@ -43,16 +43,18 @@ func (d *Dashboard) Title() string {
 // Refresh updates all panels concurrently
 func (d *Dashboard) Refresh(ctx context.Context, client *prometheus.Client) []error {
 	d.mu.Lock()
-	defer d.mu.Unlock()
+	panels := make([]*Panel, len(d.panels))
+	copy(panels, d.panels)
+	d.mu.Unlock()
 
-	if len(d.panels) == 0 {
+	if len(panels) == 0 {
 		return nil
 	}
 
 	var wg sync.WaitGroup
-	errChan := make(chan error, len(d.panels))
+	errChan := make(chan error, len(panels))
 
-	for _, panel := range d.panels {
+	for _, panel := range panels {
 		wg.Add(1)
 		go func(p *Panel) {
 			defer wg.Done()
