@@ -1,12 +1,24 @@
 package config
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // Config represents the complete application configuration
 type Config struct {
-	Prometheus PrometheusConfig `yaml:"prometheus"`
-	Dashboard  DashboardConfig  `yaml:"dashboard"`
-	Panels     []PanelConfig    `yaml:"panels"`
+	Prometheus PrometheusConfig      `yaml:"prometheus"`
+	Dashboards []DashboardDefinition `yaml:"dashboards,omitempty"` // Multi-dashboard support
+	Dashboard  DashboardConfig       `yaml:"dashboard,omitempty"`  // Legacy single dashboard
+	Panels     []PanelConfig         `yaml:"panels,omitempty"`     // Legacy panels
+}
+
+// DashboardDefinition defines a complete dashboard with its panels
+type DashboardDefinition struct {
+	ID              string        `yaml:"id"`
+	Title           string        `yaml:"title"`
+	RefreshInterval time.Duration `yaml:"refresh_interval"`
+	Panels          []PanelConfig `yaml:"panels"`
 }
 
 // PrometheusConfig holds Prometheus server connection settings
@@ -61,11 +73,33 @@ func (c *Config) SetDefaults() {
 		c.Prometheus.Timeout = 10 * time.Second
 	}
 
-	if c.Dashboard.RefreshInterval == 0 {
-		c.Dashboard.RefreshInterval = 5 * time.Second
+	// Handle legacy format: convert single dashboard to multi-dashboard format
+	if len(c.Dashboards) == 0 && len(c.Panels) > 0 {
+		legacyDash := DashboardDefinition{
+			ID:              "default",
+			Title:           c.Dashboard.Title,
+			RefreshInterval: c.Dashboard.RefreshInterval,
+			Panels:          c.Panels,
+		}
+		if legacyDash.Title == "" {
+			legacyDash.Title = "Prometheus Dashboard"
+		}
+		if legacyDash.RefreshInterval == 0 {
+			legacyDash.RefreshInterval = 5 * time.Second
+		}
+		c.Dashboards = []DashboardDefinition{legacyDash}
 	}
 
-	if c.Dashboard.Title == "" {
-		c.Dashboard.Title = "Prometheus Dashboard"
+	// Set defaults for each dashboard
+	for i := range c.Dashboards {
+		if c.Dashboards[i].ID == "" {
+			c.Dashboards[i].ID = fmt.Sprintf("dashboard_%d", i+1)
+		}
+		if c.Dashboards[i].Title == "" {
+			c.Dashboards[i].Title = fmt.Sprintf("Dashboard %d", i+1)
+		}
+		if c.Dashboards[i].RefreshInterval == 0 {
+			c.Dashboards[i].RefreshInterval = 5 * time.Second
+		}
 	}
 }

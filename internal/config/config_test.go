@@ -9,65 +9,88 @@ import (
 )
 
 func TestSetDefaults(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    Config
-		expected Config
-	}{
-		{
-			name:  "empty config gets defaults",
-			input: Config{},
-			expected: Config{
-				Prometheus: PrometheusConfig{
-					Timeout: 10 * time.Second,
-				},
-				Dashboard: DashboardConfig{
-					Title:           "Prometheus Dashboard",
-					RefreshInterval: 5 * time.Second,
-				},
-			},
-		},
-		{
-			name: "existing values preserved",
-			input: Config{
-				Prometheus: PrometheusConfig{
-					URL:     "http://localhost:9090",
-					Timeout: 30 * time.Second,
-				},
-				Dashboard: DashboardConfig{
-					Title:           "Custom Dashboard",
-					RefreshInterval: 10 * time.Second,
-				},
-			},
-			expected: Config{
-				Prometheus: PrometheusConfig{
-					URL:     "http://localhost:9090",
-					Timeout: 30 * time.Second,
-				},
-				Dashboard: DashboardConfig{
-					Title:           "Custom Dashboard",
-					RefreshInterval: 10 * time.Second,
-				},
-			},
-		},
-	}
+	t.Run("prometheus timeout default", func(t *testing.T) {
+		cfg := Config{}
+		cfg.SetDefaults()
+		if cfg.Prometheus.Timeout != 10*time.Second {
+			t.Errorf("Prometheus.Timeout = %v, want %v", cfg.Prometheus.Timeout, 10*time.Second)
+		}
+	})
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg := tt.input
-			cfg.SetDefaults()
+	t.Run("legacy config converted to dashboards", func(t *testing.T) {
+		cfg := Config{
+			Dashboard: DashboardConfig{
+				Title:           "My Dashboard",
+				RefreshInterval: 10 * time.Second,
+			},
+			Panels: []PanelConfig{
+				{ID: "test", Title: "Test", Type: "gauge", Query: "test", Position: PositionConfig{X: 0, Y: 0, Width: 50, Height: 50}},
+			},
+		}
+		cfg.SetDefaults()
 
-			if cfg.Prometheus.Timeout != tt.expected.Prometheus.Timeout {
-				t.Errorf("Prometheus.Timeout = %v, want %v", cfg.Prometheus.Timeout, tt.expected.Prometheus.Timeout)
-			}
-			if cfg.Dashboard.Title != tt.expected.Dashboard.Title {
-				t.Errorf("Dashboard.Title = %v, want %v", cfg.Dashboard.Title, tt.expected.Dashboard.Title)
-			}
-			if cfg.Dashboard.RefreshInterval != tt.expected.Dashboard.RefreshInterval {
-				t.Errorf("Dashboard.RefreshInterval = %v, want %v", cfg.Dashboard.RefreshInterval, tt.expected.Dashboard.RefreshInterval)
-			}
-		})
-	}
+		if len(cfg.Dashboards) != 1 {
+			t.Fatalf("len(Dashboards) = %d, want 1", len(cfg.Dashboards))
+		}
+		if cfg.Dashboards[0].Title != "My Dashboard" {
+			t.Errorf("Dashboards[0].Title = %q, want %q", cfg.Dashboards[0].Title, "My Dashboard")
+		}
+		if cfg.Dashboards[0].RefreshInterval != 10*time.Second {
+			t.Errorf("Dashboards[0].RefreshInterval = %v, want %v", cfg.Dashboards[0].RefreshInterval, 10*time.Second)
+		}
+	})
+
+	t.Run("legacy config with empty title gets default", func(t *testing.T) {
+		cfg := Config{
+			Panels: []PanelConfig{
+				{ID: "test", Title: "Test", Type: "gauge", Query: "test", Position: PositionConfig{X: 0, Y: 0, Width: 50, Height: 50}},
+			},
+		}
+		cfg.SetDefaults()
+
+		if len(cfg.Dashboards) != 1 {
+			t.Fatalf("len(Dashboards) = %d, want 1", len(cfg.Dashboards))
+		}
+		if cfg.Dashboards[0].Title != "Prometheus Dashboard" {
+			t.Errorf("Dashboards[0].Title = %q, want %q", cfg.Dashboards[0].Title, "Prometheus Dashboard")
+		}
+		if cfg.Dashboards[0].RefreshInterval != 5*time.Second {
+			t.Errorf("Dashboards[0].RefreshInterval = %v, want %v", cfg.Dashboards[0].RefreshInterval, 5*time.Second)
+		}
+	})
+
+	t.Run("multi-dashboard config preserves values", func(t *testing.T) {
+		cfg := Config{
+			Dashboards: []DashboardDefinition{
+				{ID: "dash1", Title: "Dashboard 1", RefreshInterval: 15 * time.Second},
+				{ID: "dash2", Title: "Dashboard 2"},
+			},
+		}
+		cfg.SetDefaults()
+
+		if len(cfg.Dashboards) != 2 {
+			t.Fatalf("len(Dashboards) = %d, want 2", len(cfg.Dashboards))
+		}
+		if cfg.Dashboards[0].RefreshInterval != 15*time.Second {
+			t.Errorf("Dashboards[0].RefreshInterval = %v, want %v", cfg.Dashboards[0].RefreshInterval, 15*time.Second)
+		}
+		if cfg.Dashboards[1].RefreshInterval != 5*time.Second {
+			t.Errorf("Dashboards[1].RefreshInterval = %v, want %v", cfg.Dashboards[1].RefreshInterval, 5*time.Second)
+		}
+	})
+
+	t.Run("dashboard id defaults", func(t *testing.T) {
+		cfg := Config{
+			Dashboards: []DashboardDefinition{
+				{Title: "No ID Dashboard"},
+			},
+		}
+		cfg.SetDefaults()
+
+		if cfg.Dashboards[0].ID != "dashboard_1" {
+			t.Errorf("Dashboards[0].ID = %q, want %q", cfg.Dashboards[0].ID, "dashboard_1")
+		}
+	})
 }
 
 func TestLoad(t *testing.T) {

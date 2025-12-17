@@ -10,52 +10,87 @@ import (
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
 	"git.assilvestrar.club/lourenco/gopromtui/internal/dashboard"
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
+	appwidgets "git.assilvestrar.club/lourenco/gopromtui/internal/widgets"
 	ui "github.com/metaspartan/gotui"
 	"github.com/metaspartan/gotui/widgets"
 )
 
+const (
+	tabBarHeight    = 2 // Tab bar takes 2 rows at top
+	statusBarHeight = 3 // Status bar takes 3 rows at bottom
+)
+
 // App represents the main application
 type App struct {
-	config    *config.Config
-	client    *prometheus.Client
-	dashboard *dashboard.Dashboard
-	ticker    *time.Ticker
-	quit      chan struct{}
-	stopOnce  sync.Once
-	status    string
-	lastError string
-	debug     bool
-	debugLogs []string
+	config      *config.Config
+	client      *prometheus.Client
+	dashboards  []*dashboard.Dashboard
+	activeIndex int
+	tabBar      *appwidgets.TabBar
+	ticker      *time.Ticker
+	quit        chan struct{}
+	stopOnce    sync.Once
+	status      string
+	lastError   string
+	debug       bool
+	debugLogs   []string
 }
 
 // New creates a new application instance
 func New(cfg *config.Config, debug bool) (*App, error) {
 	client := prometheus.NewClient(cfg.Prometheus.URL, cfg.Prometheus.Timeout)
 
-	dash, err := dashboard.New(cfg)
-	if err != nil {
-		return nil, fmt.Errorf("creating dashboard: %w", err)
+	// Create all dashboards
+	dashboards := make([]*dashboard.Dashboard, 0, len(cfg.Dashboards))
+	tabInfos := make([]appwidgets.TabInfo, 0, len(cfg.Dashboards))
+
+	for _, def := range cfg.Dashboards {
+		dash, err := dashboard.New(def)
+		if err != nil {
+			return nil, fmt.Errorf("creating dashboard %s: %w", def.ID, err)
+		}
+		dashboards = append(dashboards, dash)
+		tabInfos = append(tabInfos, appwidgets.TabInfo{
+			ID:    def.ID,
+			Title: def.Title,
+		})
 	}
 
+	// Create tab bar
+	tabBar := appwidgets.NewTabBar()
+	tabBar.SetTabs(tabInfos)
+	tabBar.SetActive(0)
+
 	app := &App{
-		config:    cfg,
-		client:    client,
-		dashboard: dash,
-		quit:      make(chan struct{}),
-		status:    "Initializing...",
-		debug:     debug,
-		debugLogs: make([]string, 0),
+		config:      cfg,
+		client:      client,
+		dashboards:  dashboards,
+		activeIndex: 0,
+		tabBar:      tabBar,
+		quit:        make(chan struct{}),
+		status:      "Initializing...",
+		debug:       debug,
+		debugLogs:   make([]string, 0),
 	}
 
 	// setup debug logging
 	if debug {
 		app.logDebug("Debug mode enabled")
 		app.logDebug("Prometheus URL: %s", cfg.Prometheus.URL)
-		app.logDebug("Refresh interval: %s", cfg.Dashboard.RefreshInterval)
-		app.logDebug("Panel count: %d", len(cfg.Panels))
+		app.logDebug("Dashboard count: %d", len(cfg.Dashboards))
 	}
 
 	return app, nil
+}
+
+// activeDashboard returns the currently active dashboard
+func (a *App) activeDashboard() *dashboard.Dashboard {
+	return a.dashboards[a.activeIndex]
+}
+
+// activeRefreshInterval returns the refresh interval for the active dashboard
+func (a *App) activeRefreshInterval() time.Duration {
+	return a.config.Dashboards[a.activeIndex].RefreshInterval
 }
 
 // logDebug logs a message if debug mode is enabled
@@ -97,9 +132,10 @@ func (a *App) Run() error {
 	}
 	defer ui.Close()
 
-	// set initial panel positions based on terminal size
+	// set initial positions based on terminal size
 	termWidth, termHeight := ui.TerminalDimensions()
-	a.dashboard.Resize(termWidth, termHeight)
+	a.tabBar.SetRect(0, 0, termWidth, tabBarHeight)
+	a.activeDashboard().Resize(termWidth, termHeight, tabBarHeight, statusBarHeight)
 
 	// check Prometheus connection
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -115,12 +151,8 @@ func (a *App) Run() error {
 	// initial refresh
 	a.refresh()
 
-	// start refresh ticker
-	interval := a.config.Dashboard.RefreshInterval
-	if interval == 0 {
-		interval = 5 * time.Second // 5s default
-	}
-	a.ticker = time.NewTicker(interval)
+	// start refresh ticker with active dashboard's interval
+	a.ticker = time.NewTicker(a.activeRefreshInterval())
 	defer a.ticker.Stop()
 
 	// enter event loop
@@ -144,8 +176,23 @@ func (a *App) eventLoop() error {
 				a.showHelp()
 			case "<Resize>":
 				if payload, ok := e.Payload.(ui.Resize); ok {
-					a.dashboard.Resize(payload.Width, payload.Height)
+					a.tabBar.SetRect(0, 0, payload.Width, tabBarHeight)
+					a.activeDashboard().Resize(payload.Width, payload.Height, tabBarHeight, statusBarHeight)
 					a.render()
+				}
+			// Tab switching
+			case "<Tab>":
+				a.switchDashboard((a.activeIndex + 1) % len(a.dashboards))
+			case "<BackTab>": // Shift+Tab
+				a.switchDashboard((a.activeIndex - 1 + len(a.dashboards)) % len(a.dashboards))
+			case "<Left>":
+				a.switchDashboard((a.activeIndex - 1 + len(a.dashboards)) % len(a.dashboards))
+			case "<Right>":
+				a.switchDashboard((a.activeIndex + 1) % len(a.dashboards))
+			case "1", "2", "3", "4", "5", "6", "7", "8", "9":
+				idx := int(e.ID[0] - '1') // '1' -> 0, '2' -> 1, etc.
+				if idx < len(a.dashboards) {
+					a.switchDashboard(idx)
 				}
 			}
 		case <-a.ticker.C:
@@ -156,13 +203,36 @@ func (a *App) eventLoop() error {
 	}
 }
 
+func (a *App) switchDashboard(index int) {
+	if index == a.activeIndex || index < 0 || index >= len(a.dashboards) {
+		return
+	}
+
+	a.activeIndex = index
+	a.tabBar.SetActive(index)
+
+	// Resize the newly active dashboard
+	termWidth, termHeight := ui.TerminalDimensions()
+	a.activeDashboard().Resize(termWidth, termHeight, tabBarHeight, statusBarHeight)
+
+	// Reset ticker to new dashboard's interval
+	a.ticker.Reset(a.activeRefreshInterval())
+
+	// Update status and render
+	a.status = fmt.Sprintf("Switched to: %s", a.activeDashboard().Title())
+	a.render()
+
+	// Trigger refresh for new dashboard
+	go a.refresh()
+}
+
 func (a *App) refresh() {
-	a.logDebug("Refreshing dashboard...")
+	a.logDebug("Refreshing active dashboard...")
 
 	ctx, cancel := context.WithTimeout(context.Background(), a.config.Prometheus.Timeout)
 	defer cancel()
 
-	errs := a.dashboard.Refresh(ctx, a.client)
+	errs := a.activeDashboard().Refresh(ctx, a.client)
 	if len(errs) > 0 {
 		a.status = fmt.Sprintf("Errors: %d", len(errs))
 		a.lastError = errs[0].Error() // store first error for display
@@ -179,7 +249,10 @@ func (a *App) refresh() {
 }
 
 func (a *App) render() {
-	drawables := a.dashboard.Drawables()
+	drawables := []ui.Drawable{a.tabBar.Drawable()}
+
+	// add active dashboard panels
+	drawables = append(drawables, a.activeDashboard().Drawables()...)
 
 	// add status bar
 	statusBar := a.createStatusBar()
@@ -190,10 +263,10 @@ func (a *App) render() {
 
 func (a *App) createStatusBar() ui.Drawable {
 	p := widgets.NewParagraph()
-	p.Title = a.dashboard.Title()
+	p.Title = a.activeDashboard().Title()
 
-	statusText := fmt.Sprintf(" %s | Panels: %d | [q] quit | [r] refresh | [?] help",
-		a.status, a.dashboard.PanelCount())
+	statusText := fmt.Sprintf(" %s | Tab %d/%d | Panels: %d | [q] quit [r] refresh [Tab/1-9] switch [?] help",
+		a.status, a.activeIndex+1, len(a.dashboards), a.activeDashboard().PanelCount())
 
 	if a.lastError != "" {
 		// truncate if too long
@@ -201,7 +274,7 @@ func (a *App) createStatusBar() ui.Drawable {
 		if len(errMsg) > 50 {
 			errMsg = errMsg[:47] + "..."
 		}
-		statusText += fmt.Sprintf(" | Last Error: %s", errMsg)
+		statusText += fmt.Sprintf(" | Error: %s", errMsg)
 	}
 
 	p.Text = statusText
@@ -209,13 +282,13 @@ func (a *App) createStatusBar() ui.Drawable {
 	p.BorderStyle = ui.NewStyle(ui.ColorCyan)
 
 	termWidth, termHeight := ui.TerminalDimensions()
-	p.SetRect(0, termHeight-3, termWidth, termHeight)
+	p.SetRect(0, termHeight-statusBarHeight, termWidth, termHeight)
 
 	return p
 }
 
 func (a *App) showHelp() {
-	a.status = "keys: q = quit; r = refresh; ? = help | arrows to navigate"
+	a.status = "q=quit r=refresh Tab/arrows=switch 1-9=jump ?=help"
 	a.render()
 }
 

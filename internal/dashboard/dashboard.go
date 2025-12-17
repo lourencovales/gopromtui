@@ -17,14 +17,14 @@ type Dashboard struct {
 	mu     sync.RWMutex
 }
 
-// New creates a new dashboard from configuration
-func New(cfg *config.Config) (*Dashboard, error) {
+// New creates a new dashboard from a dashboard definition
+func New(def config.DashboardDefinition) (*Dashboard, error) {
 	d := &Dashboard{
-		title:  cfg.Dashboard.Title,
-		panels: make([]*Panel, 0, len(cfg.Panels)),
+		title:  def.Title,
+		panels: make([]*Panel, 0, len(def.Panels)),
 	}
 
-	for _, panelCfg := range cfg.Panels {
+	for _, panelCfg := range def.Panels {
 		panel, err := NewPanel(panelCfg)
 		if err != nil {
 			return nil, fmt.Errorf("creating panel %s: %w", panelCfg.ID, err)
@@ -88,16 +88,16 @@ func (d *Dashboard) Drawables() []ui.Drawable {
 }
 
 // Resize handles terminal resize events and recalculates panel positions
-func (d *Dashboard) Resize(width, height int) {
+// topOffset accounts for tab bar, bottomOffset for status bar
+func (d *Dashboard) Resize(width, height, topOffset, bottomOffset int) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	// reserve space for status bar (3 rows at bottom)
-	usableHeight := height - 3
+	usableHeight := height - topOffset - bottomOffset
 
 	for _, panel := range d.panels {
 		x1 := int(float64(width) * panel.Position.X / 100)
-		y1 := int(float64(usableHeight) * panel.Position.Y / 100)
+		y1 := topOffset + int(float64(usableHeight)*panel.Position.Y/100)
 		x2 := x1 + int(float64(width)*panel.Position.Width/100)
 		y2 := y1 + int(float64(usableHeight)*panel.Position.Height/100)
 		panel.Widget.SetRect(x1, y1, x2, y2)

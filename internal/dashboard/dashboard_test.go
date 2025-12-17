@@ -12,17 +12,12 @@ import (
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
 )
 
-func createTestConfig(panels []config.PanelConfig) *config.Config {
-	return &config.Config{
-		Prometheus: config.PrometheusConfig{
-			URL:     "http://localhost:9090",
-			Timeout: 10 * time.Second,
-		},
-		Dashboard: config.DashboardConfig{
-			Title:           "Test Dashboard",
-			RefreshInterval: 5 * time.Second,
-		},
-		Panels: panels,
+func createTestDashboardDef(panels []config.PanelConfig) config.DashboardDefinition {
+	return config.DashboardDefinition{
+		ID:              "test",
+		Title:           "Test Dashboard",
+		RefreshInterval: 5 * time.Second,
+		Panels:          panels,
 	}
 }
 
@@ -137,8 +132,8 @@ func TestNewDashboard(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := createTestConfig(tt.panels)
-			dash, err := New(cfg)
+			def := createTestDashboardDef(tt.panels)
+			dash, err := New(def)
 
 			if tt.expectError {
 				if err == nil {
@@ -159,7 +154,7 @@ func TestNewDashboard(t *testing.T) {
 }
 
 func TestDashboardTitle(t *testing.T) {
-	cfg := createTestConfig([]config.PanelConfig{
+	def := createTestDashboardDef([]config.PanelConfig{
 		{
 			ID:       "test",
 			Title:    "Test",
@@ -169,7 +164,7 @@ func TestDashboardTitle(t *testing.T) {
 		},
 	})
 
-	dash, err := New(cfg)
+	dash, err := New(def)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -184,57 +179,47 @@ func TestDashboardResize(t *testing.T) {
 		name         string
 		termWidth    int
 		termHeight   int
+		topOffset    int
+		bottomOffset int
 		position     config.PositionConfig
-		expectX1     int
-		expectY1     int
-		expectWidth  int
-		expectHeight int
 	}{
 		{
 			name:         "full screen panel",
 			termWidth:    100,
 			termHeight:   50,
+			topOffset:    2,
+			bottomOffset: 3,
 			position:     config.PositionConfig{X: 0, Y: 0, Width: 100, Height: 100},
-			expectX1:     0,
-			expectY1:     0,
-			expectWidth:  100,
-			expectHeight: 47, // 50 - 3 for status bar
 		},
 		{
 			name:         "quarter panel top-left",
 			termWidth:    100,
 			termHeight:   50,
+			topOffset:    2,
+			bottomOffset: 3,
 			position:     config.PositionConfig{X: 0, Y: 0, Width: 50, Height: 50},
-			expectX1:     0,
-			expectY1:     0,
-			expectWidth:  50,
-			expectHeight: 23, // (50-3) * 0.5 ≈ 23
 		},
 		{
 			name:         "quarter panel bottom-right",
 			termWidth:    100,
 			termHeight:   50,
+			topOffset:    2,
+			bottomOffset: 3,
 			position:     config.PositionConfig{X: 50, Y: 50, Width: 50, Height: 50},
-			expectX1:     50,
-			expectY1:     23, // (50-3) * 0.5 ≈ 23
-			expectWidth:  50,
-			expectHeight: 23,
 		},
 		{
 			name:         "small terminal",
 			termWidth:    40,
 			termHeight:   20,
+			topOffset:    2,
+			bottomOffset: 3,
 			position:     config.PositionConfig{X: 0, Y: 0, Width: 100, Height: 100},
-			expectX1:     0,
-			expectY1:     0,
-			expectWidth:  40,
-			expectHeight: 17, // 20 - 3
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := createTestConfig([]config.PanelConfig{
+			def := createTestDashboardDef([]config.PanelConfig{
 				{
 					ID:       "test",
 					Title:    "Test",
@@ -244,12 +229,12 @@ func TestDashboardResize(t *testing.T) {
 				},
 			})
 
-			dash, err := New(cfg)
+			dash, err := New(def)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
 
-			dash.Resize(tt.termWidth, tt.termHeight)
+			dash.Resize(tt.termWidth, tt.termHeight, tt.topOffset, tt.bottomOffset)
 
 			// We can't directly check the widget rect without exposing internals,
 			// but we can verify the resize doesn't panic and drawables work
@@ -280,14 +265,9 @@ func TestDashboardRefresh(t *testing.T) {
 	}))
 	defer server.Close()
 
-	cfg := &config.Config{
-		Prometheus: config.PrometheusConfig{
-			URL:     server.URL,
-			Timeout: 10 * time.Second,
-		},
-		Dashboard: config.DashboardConfig{
-			Title: "Test",
-		},
+	def := config.DashboardDefinition{
+		ID:    "test",
+		Title: "Test",
 		Panels: []config.PanelConfig{
 			{
 				ID:       "test",
@@ -299,7 +279,7 @@ func TestDashboardRefresh(t *testing.T) {
 		},
 	}
 
-	dash, err := New(cfg)
+	dash, err := New(def)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -321,14 +301,9 @@ func TestDashboardRefreshWithErrors(t *testing.T) {
 	}))
 	defer server.Close()
 
-	cfg := &config.Config{
-		Prometheus: config.PrometheusConfig{
-			URL:     server.URL,
-			Timeout: 10 * time.Second,
-		},
-		Dashboard: config.DashboardConfig{
-			Title: "Test",
-		},
+	def := config.DashboardDefinition{
+		ID:    "test",
+		Title: "Test",
 		Panels: []config.PanelConfig{
 			{
 				ID:       "test1",
@@ -347,7 +322,7 @@ func TestDashboardRefreshWithErrors(t *testing.T) {
 		},
 	}
 
-	dash, err := New(cfg)
+	dash, err := New(def)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -362,7 +337,7 @@ func TestDashboardRefreshWithErrors(t *testing.T) {
 }
 
 func TestDashboardDrawables(t *testing.T) {
-	cfg := createTestConfig([]config.PanelConfig{
+	def := createTestDashboardDef([]config.PanelConfig{
 		{
 			ID:       "panel1",
 			Title:    "Panel 1",
@@ -379,7 +354,7 @@ func TestDashboardDrawables(t *testing.T) {
 		},
 	})
 
-	dash, err := New(cfg)
+	dash, err := New(def)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -420,8 +395,8 @@ func TestDashboardPanelCount(t *testing.T) {
 				}
 			}
 
-			cfg := createTestConfig(panels)
-			dash, err := New(cfg)
+			def := createTestDashboardDef(panels)
+			dash, err := New(def)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
