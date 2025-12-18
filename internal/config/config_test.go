@@ -101,7 +101,7 @@ func TestLoad(t *testing.T) {
 		validate    func(t *testing.T, cfg *Config)
 	}{
 		{
-			name: "valid config",
+			name: "valid legacy config converted to dashboards",
 			content: `
 prometheus:
   url: http://localhost:9090
@@ -128,14 +128,70 @@ panels:
 				if cfg.Prometheus.Timeout != 15*time.Second {
 					t.Errorf("Prometheus.Timeout = %v, want 15s", cfg.Prometheus.Timeout)
 				}
-				if cfg.Dashboard.Title != "Test Dashboard" {
-					t.Errorf("Dashboard.Title = %v, want Test Dashboard", cfg.Dashboard.Title)
+				// Legacy format should be converted to Dashboards array
+				if len(cfg.Dashboards) != 1 {
+					t.Fatalf("len(Dashboards) = %d, want 1 (legacy should convert)", len(cfg.Dashboards))
 				}
-				if len(cfg.Panels) != 1 {
-					t.Errorf("len(Panels) = %d, want 1", len(cfg.Panels))
+				if cfg.Dashboards[0].Title != "Test Dashboard" {
+					t.Errorf("Dashboards[0].Title = %v, want Test Dashboard", cfg.Dashboards[0].Title)
 				}
-				if cfg.Panels[0].ID != "cpu" {
-					t.Errorf("Panels[0].ID = %v, want cpu", cfg.Panels[0].ID)
+				if cfg.Dashboards[0].RefreshInterval != 10*time.Second {
+					t.Errorf("Dashboards[0].RefreshInterval = %v, want 10s", cfg.Dashboards[0].RefreshInterval)
+				}
+				if len(cfg.Dashboards[0].Panels) != 1 {
+					t.Fatalf("len(Dashboards[0].Panels) = %d, want 1", len(cfg.Dashboards[0].Panels))
+				}
+				if cfg.Dashboards[0].Panels[0].ID != "cpu" {
+					t.Errorf("Dashboards[0].Panels[0].ID = %v, want cpu", cfg.Dashboards[0].Panels[0].ID)
+				}
+			},
+		},
+		{
+			name: "valid multi-dashboard config",
+			content: `
+prometheus:
+  url: http://localhost:9090
+dashboards:
+  - id: system
+    title: System Metrics
+    refresh_interval: 5s
+    panels:
+      - id: cpu
+        title: CPU
+        type: gauge
+        query: "cpu_usage"
+        position: {x: 0, y: 0, width: 50, height: 50}
+  - id: network
+    title: Network Metrics
+    refresh_interval: 10s
+    panels:
+      - id: rx
+        title: RX
+        type: chart
+        query: "net_rx"
+        position: {x: 0, y: 0, width: 100, height: 100}
+`,
+			expectError: false,
+			validate: func(t *testing.T, cfg *Config) {
+				if len(cfg.Dashboards) != 2 {
+					t.Fatalf("len(Dashboards) = %d, want 2", len(cfg.Dashboards))
+				}
+				// First dashboard
+				if cfg.Dashboards[0].ID != "system" {
+					t.Errorf("Dashboards[0].ID = %v, want system", cfg.Dashboards[0].ID)
+				}
+				if cfg.Dashboards[0].Title != "System Metrics" {
+					t.Errorf("Dashboards[0].Title = %v, want System Metrics", cfg.Dashboards[0].Title)
+				}
+				if cfg.Dashboards[0].RefreshInterval != 5*time.Second {
+					t.Errorf("Dashboards[0].RefreshInterval = %v, want 5s", cfg.Dashboards[0].RefreshInterval)
+				}
+				// Second dashboard
+				if cfg.Dashboards[1].ID != "network" {
+					t.Errorf("Dashboards[1].ID = %v, want network", cfg.Dashboards[1].ID)
+				}
+				if cfg.Dashboards[1].RefreshInterval != 10*time.Second {
+					t.Errorf("Dashboards[1].RefreshInterval = %v, want 10s", cfg.Dashboards[1].RefreshInterval)
 				}
 			},
 		},

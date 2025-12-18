@@ -3,6 +3,7 @@ package prometheus
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -140,6 +141,7 @@ func TestClientQuery(t *testing.T) {
 
 func TestClientQueryAt(t *testing.T) {
 	ts := time.Date(2024, 1, 15, 12, 0, 0, 0, time.UTC)
+	expectedTimeParam := fmt.Sprintf("%d", ts.Unix())
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/query" {
@@ -149,6 +151,11 @@ func TestClientQueryAt(t *testing.T) {
 		timeParam := r.URL.Query().Get("time")
 		if timeParam == "" {
 			t.Error("time parameter is missing")
+		}
+
+		// Verify the time parameter matches the expected Unix timestamp
+		if timeParam != expectedTimeParam {
+			t.Errorf("time parameter = %s, want %s (Unix timestamp of input time)", timeParam, expectedTimeParam)
 		}
 
 		resp := QueryResponse{
@@ -199,6 +206,56 @@ func TestClientQueryRange(t *testing.T) {
 			expectError:   false,
 			expectResults: 1,
 		},
+		{
+			name: "empty range result",
+			response: QueryResponse{
+				Status: "success",
+				Data: QueryData{
+					ResultType: "matrix",
+					Result:     []Sample{},
+				},
+			},
+			statusCode:    http.StatusOK,
+			expectError:   false,
+			expectResults: 0,
+		},
+		{
+			name: "range query error response",
+			response: QueryResponse{
+				Status:    "error",
+				ErrorType: "bad_data",
+				Error:     "invalid query syntax",
+			},
+			statusCode:  http.StatusOK,
+			expectError: true,
+		},
+		{
+			name:        "range query server error",
+			statusCode:  http.StatusInternalServerError,
+			expectError: true,
+		},
+		{
+			name: "multiple series in range",
+			response: QueryResponse{
+				Status: "success",
+				Data: QueryData{
+					ResultType: "matrix",
+					Result: []Sample{
+						{
+							Metric: map[string]string{"instance": "server1"},
+							Values: [][]any{{float64(1700000000), "10"}},
+						},
+						{
+							Metric: map[string]string{"instance": "server2"},
+							Values: [][]any{{float64(1700000000), "20"}},
+						},
+					},
+				},
+			},
+			statusCode:    http.StatusOK,
+			expectError:   false,
+			expectResults: 2,
+		},
 	}
 
 	for _, tt := range tests {
@@ -217,7 +274,11 @@ func TestClientQueryRange(t *testing.T) {
 				}
 
 				w.WriteHeader(tt.statusCode)
-				json.NewEncoder(w).Encode(tt.response)
+				if tt.statusCode == http.StatusOK {
+					json.NewEncoder(w).Encode(tt.response)
+				} else {
+					w.Write([]byte("server error"))
+				}
 			}))
 			defer server.Close()
 

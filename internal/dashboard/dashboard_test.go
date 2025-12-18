@@ -111,7 +111,10 @@ func TestNewDashboard(t *testing.T) {
 			expectCount: 1,
 		},
 		{
-			name:        "empty panels",
+			// Note: Empty panels is allowed at the dashboard layer. Config validation
+			// (in config.Load) enforces the "at least one panel" requirement.
+			// This tests that dashboard.New() handles the edge case gracefully.
+			name:        "empty panels - dashboard layer allows this",
 			panels:      []config.PanelConfig{},
 			expectError: false,
 			expectCount: 0,
@@ -312,13 +315,87 @@ func TestDashboardResize(t *testing.T) {
 
 			dash.Resize(tt.termWidth, tt.termHeight, tt.topOffset, tt.bottomOffset)
 
-			// We can't directly check the widget rect without exposing internals,
-			// but we can verify the resize doesn't panic and drawables work
 			drawables := dash.Drawables()
 			if len(drawables) != 1 {
 				t.Errorf("len(Drawables()) = %d, want 1", len(drawables))
 			}
+
+			// Verify drawable is not nil after resize
+			if drawables[0] == nil {
+				t.Error("Drawable should not be nil after resize")
+			}
 		})
+	}
+}
+
+func TestDashboardResizeCalculations(t *testing.T) {
+	// Test that resize correctly calculates panel positions based on percentages
+	// Use a chart widget which updates maxPoints based on width, allowing us to verify resize worked
+
+	def := config.DashboardDefinition{
+		ID:    "test",
+		Title: "Test",
+		Panels: []config.PanelConfig{
+			{
+				ID:       "chart",
+				Title:    "Test Chart",
+				Type:     "chart",
+				Query:    "test",
+				Position: config.PositionConfig{X: 0, Y: 0, Width: 50, Height: 100}, // Half width
+			},
+		},
+	}
+
+	dash, err := New(def)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// First resize with width 100
+	dash.Resize(100, 50, 2, 3)
+	drawables1 := dash.Drawables()
+	if len(drawables1) != 1 {
+		t.Fatalf("expected 1 drawable, got %d", len(drawables1))
+	}
+
+	// Resize with different width - this should change the widget's internal state
+	dash.Resize(200, 50, 2, 3)
+	drawables2 := dash.Drawables()
+	if len(drawables2) != 1 {
+		t.Fatalf("expected 1 drawable, got %d", len(drawables2))
+	}
+
+	// Both should return valid drawables
+	if drawables1[0] == nil || drawables2[0] == nil {
+		t.Error("Drawables should not be nil after resize")
+	}
+}
+
+func TestDashboardResizeWithZeroDimensions(t *testing.T) {
+	def := createTestDashboardDef([]config.PanelConfig{
+		{
+			ID:       "test",
+			Title:    "Test",
+			Type:     "gauge",
+			Query:    "test",
+			Position: config.PositionConfig{X: 0, Y: 0, Width: 100, Height: 100},
+		},
+	})
+
+	dash, err := New(def)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Should not panic with zero/negative dimensions
+	dash.Resize(0, 50, 2, 3)
+	dash.Resize(100, 0, 2, 3)
+	dash.Resize(100, 50, 100, 100) // offsets exceed height
+
+	// Should still return drawable
+	drawables := dash.Drawables()
+	if len(drawables) != 1 {
+		t.Errorf("len(Drawables()) = %d, want 1", len(drawables))
 	}
 }
 

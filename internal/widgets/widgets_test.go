@@ -276,8 +276,26 @@ func TestGaugeSetRect(t *testing.T) {
 		Title: "Test",
 	})
 
-	// Should not panic
+	// SetRect should work and drawable should remain valid
 	g.SetRect(0, 0, 50, 10)
+
+	if g.Drawable() == nil {
+		t.Error("Drawable() should not be nil after SetRect")
+	}
+
+	// Multiple SetRect calls should work (simulating resize)
+	g.SetRect(0, 0, 100, 20)
+	g.SetRect(10, 5, 80, 15)
+
+	if g.Drawable() == nil {
+		t.Error("Drawable() should not be nil after multiple SetRect calls")
+	}
+
+	// Edge case: very small dimensions
+	g.SetRect(0, 0, 5, 3)
+	if g.Drawable() == nil {
+		t.Error("Drawable() should not be nil after small SetRect")
+	}
 }
 
 func TestNewChart(t *testing.T) {
@@ -775,12 +793,39 @@ func TestTableUpdateData(t *testing.T) {
 
 func TestTableSetRect(t *testing.T) {
 	tbl := NewTable(config.PanelConfig{
-		ID:    "test",
-		Title: "Test",
+		ID:      "test",
+		Title:   "Test",
+		Columns: []config.ColumnConfig{{Label: "name"}, {Value: true}},
 	})
 
-	// Should not panic
+	// SetRect should work and drawable should remain valid
 	tbl.SetRect(0, 0, 100, 20)
+
+	if tbl.Drawable() == nil {
+		t.Error("Drawable() should not be nil after SetRect")
+	}
+
+	// Multiple SetRect calls should work (simulating resize)
+	tbl.SetRect(0, 0, 80, 30)
+	tbl.SetRect(5, 2, 95, 25)
+
+	if tbl.Drawable() == nil {
+		t.Error("Drawable() should not be nil after multiple SetRect calls")
+	}
+
+	// Verify table data is preserved after SetRect
+	samples := []prometheus.Sample{
+		{
+			Metric: map[string]string{"name": "test-metric"},
+			Value:  []any{float64(1700000000), "123"},
+		},
+	}
+	tbl.UpdateData(samples)
+	tbl.SetRect(0, 0, 120, 40) // Resize after data
+
+	if len(tbl.table.Rows) != 2 { // header + 1 data row
+		t.Errorf("Table rows should be preserved after SetRect, got %d rows", len(tbl.table.Rows))
+	}
 }
 
 func TestFormatValue(t *testing.T) {
