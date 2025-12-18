@@ -44,8 +44,6 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -60,10 +58,10 @@ jobs:
         run: |
           VERSION=${{ steps.version.outputs.VERSION }} make cross-build
 
-      - name: Get tag message
-        id: tag_message
+      - name: Extract release notes from CHANGELOG
         run: |
-          git tag -l --format='%(contents)' ${{ steps.version.outputs.VERSION }} > release_notes.txt
+          VERSION=${{ steps.version.outputs.VERSION }}
+          awk "/^## \\[${VERSION}\\]/{found=1; next} /^## \\[v[0-9]/{if(found) exit} found" CHANGELOG.md > release_notes.txt
 
       - name: Create release
         uses: softprops/action-gh-release@v1
