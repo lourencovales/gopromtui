@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 )
 
 const (
-	tabBarHeight    = 2 // Tab bar takes 2 rows at top
+	tabBarHeight    = 3 // Tab bar takes 3 rows at top
 	statusBarHeight = 3 // Status bar takes 3 rows at bottom
 )
 
@@ -418,7 +419,7 @@ func (a *App) createStatusBar() ui.Drawable {
 
 	p.Title = dashTitle
 
-	statusText := fmt.Sprintf(" %s | Tab %d/%d | Panels: %d | [q] quit [r] refresh [Tab/1-9] switch [?] help",
+	statusText := fmt.Sprintf("%s | Tab %d/%d | Panels: %d | [q] quit [r] refresh [Tab/1-9] switch [?] help",
 		status, activeIdx+1, dashCount, panelCount)
 
 	if lastError != "" {
@@ -430,11 +431,18 @@ func (a *App) createStatusBar() ui.Drawable {
 		statusText += fmt.Sprintf(" | Error: %s", errMsg)
 	}
 
+	// center the text
+	termWidth, termHeight := ui.TerminalDimensions()
+	contentWidth := termWidth - 2 // account for borders
+	if contentWidth > len(statusText) {
+		padding := (contentWidth - len(statusText)) / 2
+		statusText = strings.Repeat(" ", padding) + statusText
+	}
+
 	p.Text = statusText
 	p.TextStyle = ui.NewStyle(ui.ColorWhite)
 	p.BorderStyle = ui.NewStyle(ui.ColorCyan)
 
-	termWidth, termHeight := ui.TerminalDimensions()
 	p.SetRect(0, termHeight-statusBarHeight, termWidth, termHeight)
 
 	return p

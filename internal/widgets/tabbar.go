@@ -19,6 +19,7 @@ type TabBar struct {
 	paragraph *widgets.Paragraph
 	tabs      []TabInfo
 	active    int
+	width     int
 }
 
 // NewTabBar creates a new TabBar widget
@@ -52,6 +53,8 @@ func (t *TabBar) SetActive(index int) {
 // SetRect sets the widget's position and dimensions
 func (t *TabBar) SetRect(x1, y1, x2, y2 int) {
 	t.paragraph.SetRect(x1, y1, x2, y2)
+	t.width = x2 - x1 - 2 // account for borders
+	t.render()
 }
 
 // Drawable returns the underlying gotui drawable
@@ -67,14 +70,30 @@ func (t *TabBar) render() {
 	}
 
 	var parts []string
+	visibleLen := 0
 	for i, tab := range t.tabs {
-		label := fmt.Sprintf(" %d:%s ", i+1, tab.Title)
 		if i == t.active {
-			// Highlight active tab with brackets
-			label = fmt.Sprintf("[%d:%s]", i+1, tab.Title)
+			// highlight active tab with color
+			label := fmt.Sprintf("[» %d:%s «](fg:cyan,mod:bold)", i+1, tab.Title)
+			parts = append(parts, label)
+			visibleLen += len(fmt.Sprintf("» %d:%s «", i+1, tab.Title))
+		} else {
+			label := fmt.Sprintf("  %d:%s  ", i+1, tab.Title)
+			parts = append(parts, label)
+			visibleLen += len(label)
 		}
-		parts = append(parts, label)
 	}
 
-	t.paragraph.Text = strings.Join(parts, " │ ")
+	// add separators
+	visibleLen += len(parts) - 1
+
+	text := strings.Join(parts, "│")
+
+	// center the text if we have width info
+	if t.width > visibleLen {
+		padding := (t.width - visibleLen) / 2
+		text = strings.Repeat(" ", padding) + text
+	}
+
+	t.paragraph.Text = text
 }
