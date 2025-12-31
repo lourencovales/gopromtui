@@ -8,7 +8,7 @@ import (
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
 	"git.assilvestrar.club/lourenco/gopromtui/internal/widgets"
-	ui "github.com/metaspartan/gotui"
+	ui "github.com/metaspartan/gotui/v5"
 )
 
 // PanelType represents the type of panel

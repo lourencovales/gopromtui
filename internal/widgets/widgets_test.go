@@ -7,7 +7,7 @@ import (
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
-	ui "github.com/metaspartan/gotui"
+	ui "github.com/metaspartan/gotui/v5"
 )
 
 // ptr is a helper to create float64 pointers for tests

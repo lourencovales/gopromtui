@@ -1,5 +1,10 @@
 # Changelog
 
+## [v1.1.0]
+
+### Changed
+- Upgrade and pin gotui to v5
+
 ## [v1.0.0]
 
 ### Added

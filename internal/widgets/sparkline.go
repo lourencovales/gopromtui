@@ -6,8 +6,8 @@ import (
 
 	"git.assilvestrar.club/lourenco/gopromtui/internal/config"
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
-	ui "github.com/metaspartan/gotui"
-	"github.com/metaspartan/gotui/widgets"
+	ui "github.com/metaspartan/gotui/v5"
+	"github.com/metaspartan/gotui/v5/widgets"
 )
 
 type Sparkline struct {

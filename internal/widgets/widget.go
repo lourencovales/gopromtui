@@ -2,7 +2,7 @@ package widgets
 
 import (
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
-	ui "github.com/metaspartan/gotui"
+	ui "github.com/metaspartan/gotui/v5"
 )
 
 // MetricWidget is the interface all metric widgets must implement

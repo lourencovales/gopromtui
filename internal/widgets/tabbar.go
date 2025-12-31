@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	ui "github.com/metaspartan/gotui"
-	"github.com/metaspartan/gotui/widgets"
+	ui "github.com/metaspartan/gotui/v5"
+	"github.com/metaspartan/gotui/v5/widgets"
 )
 
 // TabInfo contains information about a tab
