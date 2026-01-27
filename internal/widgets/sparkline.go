@@ -22,6 +22,9 @@ func NewSparkline(cfg config.PanelConfig) *Sparkline {
 	sl := widgets.NewSparkline()
 	sl.LineColor = ui.ColorCyan
 	sl.TitleStyle = ui.NewStyle(ui.ColorWhite)
+	if cfg.MaxValue != nil {
+		sl.MaxVal = *cfg.MaxValue
+	}
 
 	slg := widgets.NewSparklineGroup(sl)
 	slg.Title = cfg.Title
@@ -39,6 +42,7 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 	if len(samples) == 0 {
 		s.sparkline.Data = nil
 		s.group.Title = s.title + " (no data)"
+		s.group.TitleStyle.Fg = ui.ColorWhite
 		return
 	}
 
@@ -46,6 +50,7 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 	if err != nil || len(values) == 0 {
 		s.sparkline.Data = nil
 		s.group.Title = s.title + " (error)"
+		s.group.TitleStyle.Fg = ui.ColorRed
 		return
 	}
 
@@ -61,6 +66,20 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 	// limit to maxPoints
 	if len(values) > s.maxPoints {
 		values = values[len(values)-s.maxPoints:]
+	}
+
+	if len(values) > 0 {
+		current := values[len(values)-1]
+
+		// check for overload
+		if s.sparkline.MaxVal > 0 && current > s.sparkline.MaxVal {
+			s.sparkline.LineColor = ui.ColorRed
+			s.group.TitleStyle.Fg = ui.ColorRed
+		} else {
+			s.sparkline.LineColor = ui.ColorCyan
+			s.group.TitleStyle.Fg = ui.ColorWhite
+		}
+
 	}
 
 	// we're inverting the order so we have ltr update

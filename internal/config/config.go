@@ -43,6 +43,7 @@ type PanelConfig struct {
 	Unit       string           `yaml:"unit"`
 	Range      string           `yaml:"range,omitempty"`
 	Step       string           `yaml:"step,omitempty"`
+	MaxValue   *float64         `yaml:"max_value,omitempty"`
 	Thresholds *ThresholdConfig `yaml:"thresholds,omitempty"`
 	Columns    []ColumnConfig   `yaml:"columns,omitempty"`
 }
