@@ -3,7 +3,7 @@ module git.assilvestrar.club/lourenco/gopromtui
 go 1.25
 
 require (
-	github.com/metaspartan/gotui/v5 v5.0.2
+	github.com/metaspartan/gotui/v5 v5.0.3
 	gopkg.in/yaml.v3 v3.0.1
 )
 
