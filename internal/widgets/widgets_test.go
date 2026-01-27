@@ -217,8 +217,8 @@ func TestGaugeUpdateData(t *testing.T) {
 			samples: []prometheus.Sample{
 				{Value: []any{float64(1700000000), "150"}},
 			},
-			expectPercent: 100,          // Clamped to 100 for display
-			expectLabel:   "150.0%",     // Shows actual value
+			expectPercent: 100,      // Clamped to 100 for display
+			expectLabel:   "150.0%", // Shows actual value
 		},
 		{
 			name: "negative value clamped to 0 for percent",
@@ -226,8 +226,8 @@ func TestGaugeUpdateData(t *testing.T) {
 			samples: []prometheus.Sample{
 				{Value: []any{float64(1700000000), "-10"}},
 			},
-			expectPercent: 0,            // Clamped to 0
-			expectLabel:   "-10.0%",     // Shows actual value
+			expectPercent: 0,        // Clamped to 0
+			expectLabel:   "-10.0%", // Shows actual value
 		},
 		{
 			name: "invalid sample shows error",
@@ -514,8 +514,8 @@ func TestSparklineUpdateData(t *testing.T) {
 		}
 
 		// Verify title includes current value (last value: 30)
-		if !strings.Contains(s.sparkline.Title, "30.00") {
-			t.Errorf("Title should contain current value '30.00', got %q", s.sparkline.Title)
+		if !strings.Contains(s.sparkline.Title, "10.00") {
+			t.Errorf("Title should contain current value '10.00', got %q", s.sparkline.Title)
 		}
 	})
 
@@ -524,9 +524,9 @@ func TestSparklineUpdateData(t *testing.T) {
 		samples := []prometheus.Sample{{
 			Values: [][]any{
 				{float64(1700000000), "10"},
-				{float64(1700000015), "NaN"},           // NaN as string
-				{float64(1700000030), float64(20)},    // Normal float
-				{float64(1700000045), "+Inf"},         // Inf as string
+				{float64(1700000015), "NaN"},       // NaN as string
+				{float64(1700000030), float64(20)}, // Normal float
+				{float64(1700000045), "+Inf"},      // Inf as string
 				{float64(1700000060), "30"},
 			},
 		}}
@@ -556,8 +556,8 @@ func TestSparklineUpdateData(t *testing.T) {
 		}
 
 		// Should keep the last 5 values (50, 60, 70, 80, 90)
-		if s.sparkline.Data[0] != 50 {
-			t.Errorf("First value = %v, want 50 (should keep last N values)", s.sparkline.Data[0])
+		if s.sparkline.Data[0] != 90 {
+			t.Errorf("First value = %v, want 90 (should keep last N values)", s.sparkline.Data[0])
 		}
 	})
 

@@ -64,6 +64,10 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 		values = values[len(values)-s.maxPoints:]
 	}
 
+	// we're inverting the order so we have ltr update
+	for i, j := 0, len(values)-1; i < j; i, j = i+1, j-1 {
+		values[i], values[j] = values[j], values[i]
+	}
 	s.sparkline.Data = values
 
 	// show current value in title
