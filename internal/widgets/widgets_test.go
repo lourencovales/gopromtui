@@ -492,8 +492,8 @@ func TestSparklineUpdateData(t *testing.T) {
 		if s.sparkline.Data != nil {
 			t.Errorf("Data should be nil for no samples, got %v", s.sparkline.Data)
 		}
-		if !strings.Contains(s.sparkline.Title, "(no data)") {
-			t.Errorf("Title should contain '(no data)', got %q", s.sparkline.Title)
+		if !strings.Contains(s.group.Title, "(no data)") {
+			t.Errorf("Title should contain '(no data)', got %q", s.group.Title)
 		}
 	})
 
@@ -514,8 +514,8 @@ func TestSparklineUpdateData(t *testing.T) {
 		}
 
 		// Verify title includes current value (last value: 30)
-		if !strings.Contains(s.sparkline.Title, "10.00") {
-			t.Errorf("Title should contain current value '10.00', got %q", s.sparkline.Title)
+		if !strings.Contains(s.group.Title, "10.00") {
+			t.Errorf("Title should contain current value '10.00', got %q", s.group.Title)
 		}
 	})
 
@@ -569,8 +569,8 @@ func TestSparklineUpdateData(t *testing.T) {
 		}}
 		s.UpdateData(samples)
 
-		if !strings.Contains(s.sparkline.Title, "(error)") {
-			t.Errorf("Title should contain '(error)' for invalid sample, got %q", s.sparkline.Title)
+		if !strings.Contains(s.group.Title, "(error)") {
+			t.Errorf("Title should contain '(error)' for invalid sample, got %q", s.group.Title)
 		}
 	})
 }

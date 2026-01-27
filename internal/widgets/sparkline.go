@@ -20,7 +20,6 @@ type Sparkline struct {
 // NewSparkline creates a new Sparkline widget
 func NewSparkline(cfg config.PanelConfig) *Sparkline {
 	sl := widgets.NewSparkline()
-	sl.Title = cfg.Title
 	sl.LineColor = ui.ColorCyan
 	sl.TitleStyle = ui.NewStyle(ui.ColorWhite)
 
@@ -39,14 +38,14 @@ func NewSparkline(cfg config.PanelConfig) *Sparkline {
 func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 	if len(samples) == 0 {
 		s.sparkline.Data = nil
-		s.sparkline.Title = s.title + " (no data)"
+		s.group.Title = s.title + " (no data)"
 		return
 	}
 
 	values, _, err := samples[0].GetRangeValues()
 	if err != nil || len(values) == 0 {
 		s.sparkline.Data = nil
-		s.sparkline.Title = s.title + " (error)"
+		s.group.Title = s.title + " (error)"
 		return
 	}
 
@@ -73,7 +72,7 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 	// show current value in title
 	if len(values) > 0 {
 		current := values[len(values)-1]
-		s.sparkline.Title = fmt.Sprintf("%s: %.2f", s.title, current)
+		s.group.Title = fmt.Sprintf("%s: %.2f", s.title, current)
 	}
 }
 
