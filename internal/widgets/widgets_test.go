@@ -514,8 +514,8 @@ func TestSparklineUpdateData(t *testing.T) {
 		}
 
 		// Verify title includes current value (last value: 30)
-		if !strings.Contains(s.group.Title, "10.00") {
-			t.Errorf("Title should contain current value '10.00', got %q", s.group.Title)
+		if !strings.Contains(s.group.Title, "30.00") {
+			t.Errorf("Title should contain current value '30.00', got %q", s.group.Title)
 		}
 	})
 
@@ -556,8 +556,8 @@ func TestSparklineUpdateData(t *testing.T) {
 		}
 
 		// Should keep the last 5 values (50, 60, 70, 80, 90)
-		if s.sparkline.Data[0] != 90 {
-			t.Errorf("First value = %v, want 90 (should keep last N values)", s.sparkline.Data[0])
+		if s.sparkline.Data[0] != 50 {
+			t.Errorf("First value = %v, want 50 (should keep last N values)", s.sparkline.Data[0])
 		}
 	})
 
