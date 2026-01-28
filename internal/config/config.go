@@ -46,6 +46,7 @@ type PanelConfig struct {
 	MaxValue   *float64         `yaml:"max_value,omitempty"`
 	Thresholds *ThresholdConfig `yaml:"thresholds,omitempty"`
 	Columns    []ColumnConfig   `yaml:"columns,omitempty"`
+	Color      string           `yaml:"color,omitempty"`
 }
 
 // PositionConfig defines panel position and dimensions as percentages (0-100)

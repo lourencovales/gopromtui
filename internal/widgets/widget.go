@@ -1,6 +1,8 @@
 package widgets
 
 import (
+	"strings"
+
 	"git.assilvestrar.club/lourenco/gopromtui/internal/prometheus"
 	ui "github.com/metaspartan/gotui/v5"
 )
@@ -35,4 +37,26 @@ func (t Thresholds) ThresholdColor(value float64) ui.Color {
 	}
 
 	return ui.ColorGreen
+}
+
+// ParseColor converts a color name string to ui.Color
+func ParseColor(name string, defaultColor ui.Color) ui.Color {
+	switch strings.ToLower(name) {
+	case "red":
+		return ui.ColorRed
+	case "green":
+		return ui.ColorGreen
+	case "yellow":
+		return ui.ColorYellow
+	case "blue":
+		return ui.ColorBlue
+	case "magenta":
+		return ui.ColorMagenta
+	case "cyan":
+		return ui.ColorLightCyan
+	case "white":
+		return ui.ColorWhite
+	default:
+		return defaultColor
+	}
 }

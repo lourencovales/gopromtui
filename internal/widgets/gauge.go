@@ -20,8 +20,9 @@ type Gauge struct {
 func NewGauge(cfg config.PanelConfig) *Gauge {
 	g := widgets.NewGauge()
 	g.Title = cfg.Title
-	g.BarColor = ui.ColorGreen
 	g.LabelStyle = ui.NewStyle(ui.ColorWhite)
+
+	g.BarColor = ParseColor(cfg.Color, ui.ColorGreen)
 
 	var thresh Thresholds
 	if cfg.Thresholds != nil {

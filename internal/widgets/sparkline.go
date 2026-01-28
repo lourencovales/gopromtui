@@ -26,6 +26,8 @@ func NewSparkline(cfg config.PanelConfig) *Sparkline {
 		sl.MaxVal = *cfg.MaxValue
 	}
 
+	sl.LineColor = ParseColor(cfg.Color, ui.ColorLightCyan)
+
 	slg := widgets.NewSparklineGroup(sl)
 	slg.Title = cfg.Title
 
@@ -73,10 +75,8 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 
 		// check for overload
 		if s.sparkline.MaxVal > 0 && current > s.sparkline.MaxVal {
-			s.sparkline.LineColor = ui.ColorRed
 			s.group.TitleStyle.Fg = ui.ColorRed
 		} else {
-			s.sparkline.LineColor = ui.ColorCyan
 			s.group.TitleStyle.Fg = ui.ColorWhite
 		}
 

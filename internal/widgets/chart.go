@@ -19,13 +19,20 @@ func NewChart(cfg config.PanelConfig) *Chart {
 	p := widgets.NewPlot()
 	p.Title = cfg.Title
 	p.AxesColor = ui.ColorWhite
-	p.LineColors = []ui.Color{
-		ui.ColorCyan,
-		ui.ColorYellow,
-		ui.ColorGreen,
-		ui.ColorMagenta,
-		ui.ColorBlue,
+
+	if cfg.Color != "" {
+		color := ParseColor(cfg.Color, ui.ColorLightCyan)
+		p.LineColors = []ui.Color{color}
+	} else {
+		p.LineColors = []ui.Color{
+			ui.ColorCyan,
+			ui.ColorYellow,
+			ui.ColorGreen,
+			ui.ColorMagenta,
+			ui.ColorBlue,
+		}
 	}
+
 	p.Marker = widgets.MarkerBraille
 	p.PlotType = widgets.LineChart
 	p.ShowAxes = true

@@ -21,7 +21,10 @@ type Table struct {
 func NewTable(cfg config.PanelConfig) *Table {
 	t := widgets.NewTable()
 	t.Title = cfg.Title
-	t.TextStyle = ui.NewStyle(ui.ColorWhite)
+
+	textColor := ParseColor(cfg.Color, ui.ColorWhite)
+	t.TextStyle = ui.NewStyle(textColor)
+
 	t.RowSeparator = true
 	t.FillRow = true
 	t.TextAlignment = ui.AlignLeft

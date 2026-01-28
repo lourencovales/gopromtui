@@ -1,5 +1,18 @@
 # Changelog
 
+## [v1.2.0]
+
+### Added
+- Ability to configure colors
+- Sparkline widget can have a configurable max value
+
+### Fixed
+- Sparkline widget doesn't display duplicate info anymore
+
+### Changed
+- Upgraded gotui to v5.0.3
+
+
 ## [v1.1.0]
 
 ### Changed
