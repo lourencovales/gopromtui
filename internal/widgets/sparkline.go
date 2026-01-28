@@ -82,6 +82,15 @@ func (s *Sparkline) UpdateData(samples []prometheus.Sample) {
 
 	}
 
+	// clamp values to prevent overflow
+	if s.sparkline.MaxVal > 0 {
+		for i := range values {
+			if values[i] > s.sparkline.MaxVal {
+				values[i] = s.sparkline.MaxVal
+			}
+		}
+	}
+
 	s.sparkline.Data = values
 
 	// show current value in title
