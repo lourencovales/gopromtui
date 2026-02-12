@@ -1,5 +1,14 @@
 # Changelog
 
+## [v1.3.0]
+
+### Added
+- New documentation
+
+### Fixed
+- Fixed sparkline overflow if the value was larger than the specified max value
+- Fixed some lint
+
 ## [v1.2.0]
 
 ### Added
