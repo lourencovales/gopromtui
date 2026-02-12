@@ -12,6 +12,7 @@ dashboards:
         type: gauge
         query: "100 - (avg(rate(node_cpu_seconds_total{mode='idle'}[5m])) * 100)"
         unit: "%"
+        color: "cyan"
         position: {x: 0, y: 0, width: 33, height: 30}
         thresholds:
           warning: 70
@@ -22,6 +23,7 @@ dashboards:
         type: gauge
         query: "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100"
         unit: "%"
+        color: "magenta"
         position: {x: 33, y: 0, width: 33, height: 30}
         thresholds:
           warning: 80
@@ -32,6 +34,7 @@ dashboards:
         type: gauge
         query: "(1 - (node_filesystem_avail_bytes{mountpoint='/'} / node_filesystem_size_bytes{mountpoint='/'})) * 100"
         unit: "%"
+        color: "yellow"
         position: {x: 66, y: 0, width: 34, height: 30}
         thresholds:
           warning: 80
@@ -43,6 +46,7 @@ dashboards:
         query: "node_load1"
         range: 30m
         position: {x: 0, y: 30, width: 100, height: 50}
+        color: "green"
 
   - id: network
     title: "Network"
@@ -54,6 +58,7 @@ dashboards:
         query: "rate(node_network_receive_bytes_total{device!='lo'}[5m])"
         range: 1h
         position: {x: 0, y: 0, width: 50, height: 100}
+        color: "cyan"
 
       - id: tx
         title: "Network Transmitted"
@@ -61,6 +66,7 @@ dashboards:
         query: "rate(node_network_transmit_bytes_total{device!='lo'}[5m])"
         range: 1h
         position: {x: 50, y: 0, width: 50, height: 100}
+        color: "yellow"
 
   - id: services
     title: "Services"

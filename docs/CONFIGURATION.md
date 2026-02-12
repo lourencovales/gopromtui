@@ -301,3 +301,183 @@ dashboards:
 | `Shift+Tab` / `Left Arrow` | Previous dashboard |
 | `1`-`9` | Jump to dashboard by number |
 | `?` / `h` | Show help |
+
+## Color Configuration
+
+All widgets support custom colors to match your terminal theme or branding.
+
+### Supported Colors
+
+- `red`
+- `green`
+- `yellow`
+- `blue`
+- `magenta`
+- `cyan`
+- `white`
+- `light_cyan` (sparkline default)
+
+### Application-Level Colors
+
+Colors can be set globally for all panels or individually per panel.
+
+```yaml
+dashboards:
+  - id: system
+    title: "System Overview"
+    panels:
+      # Use custom color for this gauge
+      - id: cpu
+        title: "CPU Usage"
+        type: gauge
+        color: "cyan"  # Override default green
+        query: "..."
+
+      # Use a different color for the chart
+      - id: requests
+        title: "HTTP Requests"
+        type: chart
+        color: "magenta"
+        query: "..."
+```
+
+### Color Behavior by Panel Type
+
+| Panel Type | Default Color | Color Purpose |
+|------------|---------------|---------------|
+| `gauge` | green | Bar fill color |
+| `chart` | cyan/multi | Line colors (first in cycle) |
+| `sparkline` | cyan | Sparkline line color |
+| `table` | white | Text color |
+
+### Combining Colors with Thresholds
+
+For gauges, color thresholds take precedence over the configured widget color:
+
+```yaml
+- id: memory
+  title: "Memory Usage"
+  type: gauge
+  color: "blue"  # Base color when below threshold
+  query: "..."
+  thresholds:
+    warning: 80   # Turns yellow at 80%
+    critical: 95  # Turns red at 95%
+```
+
+In this example:
+- Below 80%: blue (from `color` setting)
+- 80-94%: yellow (from `thresholds.warning`)
+- 95%+: red (from `thresholds.critical`)
+
+## Dashboard Layout Guide
+
+### Calculating Panel Positions
+
+Positions are defined as percentages of the terminal window. The usable area excludes the tab bar (top, 3 rows) and status bar (bottom, 3 rows).
+
+#### Basic Layout Patterns
+
+**Single full-screen panel:**
+```yaml
+position: {x: 0, y: 0, width: 100, height: 94}
+```
+
+**Two-column layout:**
+```yaml
+# Left panel
+position: {x: 0, y: 0, width: 50, height: 100}
+# Right panel
+position: {x: 50, y: 0, width: 50, height: 100}
+```
+
+**Three-column layout:**
+```yaml
+# Panel 1: 33% width
+position: {x: 0, y: 0, width: 33, height: 100}
+# Panel 2: 33% width  
+position: {x: 33, y: 0, width: 34, height: 100}
+# Panel 3: 33% width
+position: {x: 67, y: 0, width: 33, height: 100}
+```
+
+**Custom layout (2x2 grid):**
+```yaml
+# Top-left: 40% width, 50% height
+position: {x: 0, y: 0, width: 40, height: 50}
+# Top-right: 60% width, 50% height
+position: {x: 40, y: 0, width: 60, height: 50}
+# Bottom-left: 25% width, 50% height
+position: {x: 0, y: 50, width: 25, height: 50}
+# Bottom-right: 75% width, 50% height
+position: {x: 25, y: 50, width: 75, height: 50}
+```
+
+### Panel Spacing
+
+To add visual spacing between panels, reduce their width/height and use the empty space:
+
+```yaml
+# Panels with 2% margin between them
+position: {x: 0, y: 0, width: 32, height: 49}  # Left
+position: {x: 34, y: 0, width: 32, height: 49}  # Middle
+position: {x: 68, y: 0, width: 30, height: 49}  # Right
+```
+
+## Common Prometheus Queries
+
+### System Metrics (Node Exporter)
+
+| Metric | Query | Description |
+|--------|-------|-------------|
+| CPU Usage | `100 - (avg(rate(node_cpu_seconds_total{mode='idle'}[5m])) * 100)` | CPU utilization % |
+| Memory Usage | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100` | RAM usage % |
+| Disk Usage | `(1 - (node_filesystem_avail_bytes{mountpoint='/'} / node_filesystem_size_bytes{mountpoint='/'})) * 100` | Root FS usage % |
+| Load Average (1m) | `node_load1` | 1-minute system load |
+| Network Traffic In | `rate(node_network_receive_bytes_total{device!='lo'}[5m])` | Incoming bytes/sec |
+| Network Traffic Out | `rate(node_network_transmit_bytes_total{device!='lo'}[5m])` | Outgoing bytes/sec |
+
+### Application Metrics
+
+| Metric | Query | Description |
+|--------|-------|-------------|
+| HTTP Request Rate | `rate(http_requests_total[5m])` | Requests per second |
+| Request Latency | `histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))` | 95th percentile latency |
+| Error Rate | `rate(http_requests_total{status=~"5.."}[5m])` | 5xx errors per second |
+| Active Connections | `sum(go_goroutines)` | Active goroutines |
+
+## Debug Mode
+
+Enable debug logging to troubleshoot issues:
+
+```bash
+gopromtui -config config.yaml -debug
+```
+
+Debug logs are written to stderr and include:
+- Prometheus API calls
+- Query execution details
+- Error messages with full context
+- Timing information
+
+Use `gopromtui --help` to see all available flags.
+
+## API Reference
+
+### Prometheus Client Methods
+
+| Method | Description |
+|--------|-------------|
+| `Query(ctx, query)` | Execute instant query |
+| `QueryRange(ctx, query, start, end, step)` | Execute range query |
+| `Health(ctx)` | Check Prometheus health endpoint |
+| `Ready(ctx)` | Check Prometheus readiness endpoint |
+
+### Widget Interface
+
+| Method | Description |
+|--------|-------------|
+| `UpdateData(samples)` | Update widget with Prometheus samples |
+| `SetRect(x1, y1, x2, y2)` | Set widget bounds |
+| `Drawable()` | Get UI drawable object |
+
