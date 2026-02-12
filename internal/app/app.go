@@ -113,13 +113,6 @@ func (a *App) activeRefreshInterval() time.Duration {
 	return a.config.Dashboards[a.activeIndex].RefreshInterval
 }
 
-// getActiveIndex is a helper to safely get an index
-func (a *App) getActiveIndex() int {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	return a.activeIndex
-}
-
 // getDashboardCount is a helper to safely get dasbhoard count
 func (a *App) getDashboardCount() int {
 	a.mu.RLock()
@@ -139,13 +132,6 @@ func (a *App) setStatus(status string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.status = status
-}
-
-// setError is a helper to safely set an error
-func (a *App) setError(err string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.lastError = err
 }
 
 // getStatusInfo is a helper to safely read status for rendering

@@ -12,9 +12,9 @@ import (
 
 func TestNewClient(t *testing.T) {
 	tests := []struct {
-		name           string
-		timeout        time.Duration
-		expectTimeout  time.Duration
+		name          string
+		timeout       time.Duration
+		expectTimeout time.Duration
 	}{
 		{
 			name:          "with custom timeout",
@@ -43,11 +43,11 @@ func TestNewClient(t *testing.T) {
 
 func TestClientQuery(t *testing.T) {
 	tests := []struct {
-		name           string
-		response       QueryResponse
-		statusCode     int
-		expectError    bool
-		expectResults  int
+		name          string
+		response      QueryResponse
+		statusCode    int
+		expectError   bool
+		expectResults int
 	}{
 		{
 			name: "successful query",
@@ -178,11 +178,11 @@ func TestClientQueryAt(t *testing.T) {
 
 func TestClientQueryRange(t *testing.T) {
 	tests := []struct {
-		name           string
-		response       QueryResponse
-		statusCode     int
-		expectError    bool
-		expectResults  int
+		name          string
+		response      QueryResponse
+		statusCode    int
+		expectError   bool
+		expectResults int
 	}{
 		{
 			name: "successful range query",
